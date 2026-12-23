@@ -27,7 +27,7 @@ export function cloneState(s: GameState): GameState {
     flags: [...s.flags],
     forks: [...s.forks],
     pending: s.pending,
-    final: s.final ? { ...s.final } : undefined,
+    march: s.march,
   };
 }
 

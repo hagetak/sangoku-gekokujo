@@ -48,9 +48,9 @@ export interface SkillEffects {
   loyaltyAura?: number;
   /** 凶（火）の被害を無効化 */
   fireGuard?: boolean;
-  /** 最終決戦の戦力倍率 */
+  /** 天下統一戦の一騎打ち：成功率 +(duel-1)×20% */
   duel?: number;
-  /** 禅譲の成功率 +% */
+  /** 天下統一戦の調略：全州の必要戦力 -coup% */
   coup?: number;
 }
 
@@ -63,7 +63,7 @@ export interface GeneralDef {
   temper: Temper;
   /** 配下倍率（覇業値に掛かる） */
   bonus: number;
-  /** 武力（最終決戦） */
+  /** 武力（天下統一戦の一騎打ち・【武】の鍵） */
   power: number;
   /** 超大物（強引/説得の2択で出会う） */
   legend?: boolean;
@@ -129,7 +129,7 @@ export interface LogEntry {
   text: string;
   /** ハイライト抽出の重み（大きいほど結果カードに載りやすい） */
   weight: number;
-  tag?: 'promote' | 'recruit' | 'choice' | 'karma' | 'rebel' | 'mode' | 'final' | 'disaster' | 'jackpot';
+  tag?: 'promote' | 'recruit' | 'choice' | 'karma' | 'rebel' | 'mode' | 'march' | 'disaster' | 'jackpot';
 }
 
 export interface GameState {
@@ -144,7 +144,7 @@ export interface GameState {
   retainers: Retainer[];
   karma: Karma[];
   log: LogEntry[];
-  /** 割り込み2択の回数（最終決戦を除く） */
+  /** 割り込み2択の回数 */
   interrupts: number;
   /** 謀反で失った武将 */
   betrayals: number;
@@ -156,8 +156,8 @@ export interface GameState {
   forks: string[];
   /** 次の年の予告を底上げ（軍師の献策） */
   hypeFloor: Hype;
-  /** 最終決戦の結果 */
-  final?: FinalResult;
+  /** 天下統一戦の結果 */
+  march?: MarchResult;
   pending: ChoiceInstance | null;
   done: boolean;
 }
@@ -199,7 +199,7 @@ export interface YearEnd {
   promotedTo?: number;
 }
 
-export type ChoiceKind = 'rebel' | 'legend' | 'jade' | 'era' | 'karma' | 'final';
+export type ChoiceKind = 'rebel' | 'legend' | 'jade' | 'era' | 'karma';
 
 export interface ChoiceOption {
   key: string;
@@ -220,8 +220,6 @@ export interface ChoiceInstance {
   gid?: string;
   symbol?: SymbolId;
   options: [ChoiceOption, ChoiceOption];
-  /** 警告表示（最終決戦の裏切りなど） */
-  warn?: string;
   ctx?: Record<string, string | number>;
 }
 
@@ -239,14 +237,42 @@ export interface ChoiceResult {
   lost?: string;
 }
 
-export interface FinalResult {
-  kind: 'coup' | 'battle';
-  ok: boolean;
-  /** 決戦前の官職 */
-  fromRank: number;
-  rival?: string;
-  /** 土壇場の裏切り */
+/** 天下統一戦：1つの州の結果 */
+export interface MarchStep {
+  gate: number;
+  /** 突破に必要な戦力（鍵・宿敵の補正込み） */
+  need: number;
+  /** 挑んだときの自軍戦力（覇業値） */
+  power: number;
+  outcome: 'break' | 'bloodless' | 'duel-win' | 'ally' | 'sacrifice' | 'lose';
+  /** 攻略の鍵を持っていた（必要戦力半減） */
+  key?: string;
+  /** 鍵を果たした配下 */
+  keyBy?: string;
+  /** 一騎打ちの成功率と出目 */
+  rate?: number;
+  roll?: number;
+  /** この州の主（ボス） */
+  boss?: string;
+  /** 州に入る前に寝返った配下 */
   betrayer?: string;
+  /** 決死の突撃で散った配下 */
+  sacrificed?: string;
+  text: string;
+}
+
+export interface MarchResult {
+  steps: MarchStep[];
+  /** 制覇した州の数（0〜13） */
+  conquered: number;
+  unified: boolean;
+  /** 進軍前の官職 */
+  rankBefore: number;
+  /** 進軍前の予想（何州まで届くか）。予想を大きく覆すと大下剋上 */
+  forecast: number;
+  /** 敗れた州と、あと何倍の戦力が必要だったか */
+  stoppedAt?: number;
+  gap?: number;
 }
 
 export interface Breakdown {

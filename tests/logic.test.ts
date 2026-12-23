@@ -5,8 +5,9 @@ import { ENDINGS, judgeEnding } from '../src/data/endings';
 import { RANKS } from '../src/data/world';
 import type { GameState, OriginId } from '../src/types';
 import { autoChoose } from '../src/utils/ai';
-import { MAX_INTERRUPTS, choose, endYear, layout, newGame, roleWeights, spin } from '../src/utils/engine';
-import { coupRate } from '../src/utils/final';
+import { MAX_INTERRUPTS, YEARS, choose, endYear, layout, newGame, roleWeights, spin } from '../src/utils/engine';
+import { forecast, gateNeed, runMarch } from '../src/utils/march';
+import { GATES } from '../src/data/world';
 import { mulberry32 } from '../src/utils/rng';
 import { ambitionMult, breakdown } from '../src/utils/score';
 import { addAmbition, addVirtue, recruit, updateMode } from '../src/utils/state';
@@ -16,32 +17,36 @@ function play(origin: OriginId, seed: number) {
   let s: GameState = newGame(origin, seed);
   let choices = 0;
   let spins = 0;
-  while (!s.done) {
+  for (;;) {
     s = spin(s, rng).state;
     spins++;
     if (s.pending) {
       choices++;
       s = choose(s, autoChoose(s.pending, s), rng).state;
     }
-    if (!s.done) s = endYear(s).state;
+    if (s.year >= YEARS) break;
+    s = endYear(s).state;
   }
+  s = runMarch(s, rng).state;
   return { s, choices, spins };
 }
 
-test('10年（スロット10回）で必ず終わり、最終決戦を通る', () => {
+test('10年（スロット10回）→ 天下統一戦で必ず終わる', () => {
   for (let i = 0; i < 300; i++) {
     const { s, spins } = play((['yellow', 'governor', 'warrior'] as const)[i % 3], i + 1);
     assert.equal(spins, 10);
-    assert.ok(s.final, '最終決戦の結果がある');
+    assert.ok(s.done && s.march, '天下統一戦の結果がある');
+    assert.ok(s.march!.conquered >= 0 && s.march!.conquered <= GATES.length);
+    assert.equal(s.march!.unified, s.rank === 5, '皇帝は天下統一のときだけ');
     assert.ok(s.troops >= 100);
     assert.ok(s.retainers.length <= 4);
   }
 });
 
-test('2択は最終決戦を含めて3〜4回（割り込みは2〜3回）', () => {
+test('割り込み2択は1プレイ2〜3回', () => {
   for (let i = 0; i < 500; i++) {
     const { s, choices } = play('governor', 5000 + i);
-    assert.ok(choices >= 3 && choices <= MAX_INTERRUPTS + 1, `choices=${choices}`);
+    assert.ok(choices >= 2 && choices <= MAX_INTERRUPTS, `choices=${choices}`);
     assert.ok(s.interrupts >= 2 && s.interrupts <= MAX_INTERRUPTS);
   }
 });
@@ -124,12 +129,51 @@ test('2択は表示した成功率どおりに判定する', () => {
   assert.ok(Math.abs((ok / N) * 100 - rate) < 4, `実測 ${(ok / N) * 100}%`);
 });
 
-test('禅譲の成功率は官職と人望で上がる', () => {
+test('天下統一戦：攻略の鍵で必要戦力が半分、州の主が配下なら無血開城', () => {
   const s = newGame('governor', 1);
-  const low = coupRate(s);
-  s.rank = 4;
-  s.virtue = 80;
-  assert.ok(coupRate(s) > low + 30);
+  s.retainers = [];
+  s.virtue = 0;
+  s.ambition = 0;
+  const base = gateNeed(s, 3).need; // 徐州（呂布）：鍵は武・騎
+  recruit(s, 'zhangfei', 80); // 武力98
+  const keyed = gateNeed(s, 3);
+  assert.equal(keyed.need, Math.round(base / 2));
+  assert.equal(keyed.key?.by, 'zhangfei');
+  recruit(s, 'lvbu', 80);
+  assert.equal(gateNeed(s, 3).bloodless, true);
+});
+
+test('天下統一戦：戦力が十分なら13州すべて突破して皇帝、無ければ序盤で止まる', () => {
+  const strong = newGame('governor', 1);
+  strong.troops = 1e9;
+  const r1 = runMarch(strong, mulberry32(1));
+  assert.equal(r1.result.unified, true);
+  assert.equal(r1.state.rank, 5);
+  assert.equal(forecast(strong), 13);
+  const weak = newGame('governor', 1);
+  weak.troops = 100;
+  weak.retainers = [];
+  const r2 = runMarch(weak, mulberry32(1));
+  assert.ok(r2.result.conquered <= 2);
+  assert.ok(r2.result.gap && r2.result.gap > 1);
+});
+
+test('予想は判定なしの下限（実際の制覇数は予想を下回りにくい）', () => {
+  let under = 0;
+  for (let i = 0; i < 300; i++) {
+    const rng = mulberry32(i);
+    let s = newGame('yellow', i);
+    for (;;) {
+      s = spin(s, rng).state;
+      if (s.pending) s = choose(s, autoChoose(s.pending, s), rng).state;
+      if (s.year >= YEARS) break;
+      s = endYear(s).state;
+    }
+    const fc = forecast(s);
+    if (runMarch(s, rng).result.conquered < fc) under++;
+  }
+  // 寝返りで下回ることはあるが、まれ
+  assert.ok(under < 300 * 0.15, `under=${under}`);
 });
 
 test('エンディングはすべて判定先が存在し、皇帝・敗北の両方がある', () => {
@@ -138,7 +182,7 @@ test('エンディングはすべて判定先が存在し、皇帝・敗北の�
     const { s } = play((['yellow', 'governor', 'warrior'] as const)[i % 3], 90000 + i);
     seen.add(judgeEnding(s, breakdown(s)).id);
   }
-  for (const id of ['zenjo', 'mikka', 'rakujitsu', 'maou', 'seiou']) assert.ok(seen.has(id), `${id} が出ない`);
+  for (const id of ['rakujitsu', 'rakuyo', 'sanbun', 'maou', 'seiou']) assert.ok(seen.has(id), `${id} が出ない`);
   assert.ok(seen.size >= 8, `出たエンディング ${seen.size} 種`);
   assert.equal(new Set(ENDINGS.map((e) => e.id)).size, ENDINGS.length);
 });

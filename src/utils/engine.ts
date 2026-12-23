@@ -1,7 +1,7 @@
 /**
  * ゲーム進行の中心（純粋関数）。UI・シミュレーション・テストが同じものを使う。
  *
- *   newGame → [spin → (choose) → endYear] × 10 → 10年目は spin → choose(final) → done
+ *   newGame → [spin → (choose) → endYear] × 9 → 10年目は spin → (choose) → runMarch（天下統一戦・march.ts）→ done
  *
  * 乱数は引数の rng だけを使う（同じ種なら同じ乱世になる）。
  */
@@ -33,7 +33,7 @@ import {
 } from './state';
 
 export const YEARS = 10;
-/** 割り込み2択の上限（最終決戦を除く）と、最低限出す回数 */
+/** 割り込み2択の上限と、最低限出す回数 */
 export const MAX_INTERRUPTS = 3;
 export const MIN_INTERRUPTS = 2;
 
@@ -215,7 +215,7 @@ export function spin(state: GameState, rng: Rng): { state: GameState; outcome: S
     }
     case 'horse3': {
       const free = LEGENDS.filter((g) => !has(d, g) && !d.karma.some((k) => k.gid === g && !k.paid));
-      if (free.length && hype >= 2 && d.year < YEARS && d.interrupts < MAX_INTERRUPTS && rng() < 0.7) {
+      if (free.length && hype >= 2 && d.interrupts < MAX_INTERRUPTS && rng() < 0.7) {
         const bonded = free.filter((g) => bondsWith(d, g));
         const pool = bonded.length && rng() < 0.8 ? bonded : free;
         pendingChoice = { id: 'legend', gid: pool[Math.floor(rng() * pool.length)] };
@@ -256,7 +256,7 @@ export function spin(state: GameState, rng: Rng): { state: GameState; outcome: S
       d.hypeFloor = 2;
       break;
     case 'jade3':
-      if (d.interrupts < MAX_INTERRUPTS && d.year < YEARS) pendingChoice = { id: 'jade' };
+      if (d.interrupts < MAX_INTERRUPTS) pendingChoice = { id: 'jade' };
       else {
         const p = promote(d);
         addAmbition(d, 10);
@@ -317,7 +317,7 @@ export function spin(state: GameState, rng: Rng): { state: GameState; outcome: S
   out.after = { troops: d.troops, ambition: d.ambition, virtue: d.virtue };
 
   d.pending = pendingChoice ? buildChoice(d, pendingChoice.id, pendingChoice.gid) : direct(d, rng);
-  if (d.pending && d.pending.kind !== 'final') d.interrupts++;
+  if (d.pending) d.interrupts++;
   return { state: d, outcome: out };
 }
 
@@ -327,7 +327,6 @@ function buildChoice(s: GameState, id: string, gid?: string): ChoiceInstance {
 
 /** 割り込み2択の演出家：謀反 > 伏線回収 > 時代の分岐（最低2回は出す） */
 function direct(s: GameState, rng: Rng): ChoiceInstance | null {
-  if (s.year >= YEARS) return buildChoice(s, 'final');
   if (s.interrupts >= MAX_INTERRUPTS) return null;
   const red = [...s.retainers].filter((r) => r.loyalty < LOYALTY_RED).sort((a, b) => a.loyalty - b.loyalty)[0];
   if (red) return buildChoice(s, 'rebel', red.id);
@@ -353,7 +352,6 @@ export function choose(state: GameState, key: string, rng: Rng): { state: GameSt
   d.pending = null;
   const result = CHOICES[inst.id].resolve(d, key, rng, inst);
   updateMode(d);
-  if (inst.kind === 'final') d.done = true;
   return { state: d, result };
 }
 

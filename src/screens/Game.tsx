@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { FastForward, Play, ScrollText, Square, Volume2, VolumeX } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChoiceModal } from '../components/ChoiceModal';
+import { GateStrip, MarchView } from '../components/MarchView';
 import { Cutin, type CutinData } from '../components/FX';
 import { BalanceGauge, RankBadge, RetainerBar, ScoreBoard, YearBar } from '../components/Hud';
 import { SlotMachine, type SpinView } from '../components/SlotMachine';
@@ -9,10 +10,11 @@ import { Modal } from '../components/ui';
 import { artUrl, preload } from '../data/art';
 import { GENERAL_BY_ID } from '../data/generals';
 import { ROLE_INFO, SYMBOLS } from '../data/slotEvents';
-import { ERAS, MERIT_THRESHOLD, RANKS, eraOf } from '../data/world';
-import type { ChoiceResult, GameState, SpinOutcome } from '../types';
+import { ERAS, GATES, MERIT_THRESHOLD, RANKS, eraOf } from '../data/world';
+import type { ChoiceResult, GameState, MarchResult, SpinOutcome } from '../types';
 import { autoChoose } from '../utils/ai';
-import { choose, endYear, spin } from '../utils/engine';
+import { YEARS, choose, endYear, spin } from '../utils/engine';
+import { forecast, runMarch } from '../utils/march';
 import { fmt, fmtJP, fmtMult } from '../utils/format';
 import type { Rng } from '../utils/rng';
 import { activeSynergies } from '../utils/score';
@@ -35,32 +37,38 @@ interface Props {
 /** 予告の長さ（ms）。段階が上がるほどじらす */
 const HYPE_MS = [0, 650, 1100, 1600];
 
-/** 次の目標：論功行賞までの兵力／最終決戦の見込み */
+/** 次の目標：天下統一戦の進軍予想と、論功行賞までの兵力 */
 function GoalRow({ s }: { s: GameState }) {
+  const fc = forecast(s);
   const nextMerit = [2, 4, 6, 8].find((y) => y >= s.year);
-  if (s.year >= 9 || nextMerit === undefined || s.rank >= 4) {
-    const k = s.karma.filter((x) => !x.paid && x.readyAt < 99).length;
-    return (
-      <div className="flex justify-between rounded-lg bg-black/45 px-2.5 py-1 text-[11px] font-bold text-paper/80">
-        <span>{s.year >= 10 ? '最終決戦の年。レバーを引けば天下分け目の2択へ' : `あと${10 - s.year}年で最終決戦`}</span>
-        {k > 0 && <span className="text-fuchsia-300">伏線 {k}</span>}
-      </div>
-    );
-  }
-  const need = MERIT_THRESHOLD[s.rank];
-  const pct = Math.min(100, (s.troops / need) * 100);
+  const showMerit = nextMerit !== undefined && s.rank < 4 && s.year < 9;
+  const need = showMerit ? MERIT_THRESHOLD[s.rank] : 0;
+  const pct = showMerit ? Math.min(100, (s.troops / need) * 100) : 0;
   const k = s.karma.filter((x) => !x.paid && x.readyAt < 99).length;
   return (
-    <div className="rounded-lg bg-black/45 px-2.5 py-1 text-[11px] font-bold text-paper/80" data-testid="goal">
-      <div className="flex justify-between">
+    <div className="space-y-1 rounded-lg bg-black/50 px-2.5 py-1.5 text-[11px] font-bold text-paper/85" data-testid="goal">
+      <div className="flex items-center justify-between">
         <span>
-          {nextMerit}年目末の論功行賞：兵力 {fmtJP(need)} で<span className="text-yellow-300">{RANKS[s.rank + 1].name}</span>へ
+          進軍予想 <span className="font-num text-[14px] text-yellow-300">{fc}</span>/13州
+          <span className="ml-1 text-paper/60">{fc >= 13 ? '天下統一圏！' : `（${GATES[fc].name}で苦戦）`}</span>
         </span>
-        {k > 0 && <span className="text-fuchsia-300">伏線 {k}</span>}
+        <span className="text-paper/60">{s.year >= 10 ? '今年で天下統一戦へ' : `あと${11 - s.year}年`}</span>
       </div>
-      <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-white/10">
-        <motion.div className={`h-full ${pct >= 100 ? 'bg-yellow-300' : 'bg-orange-500'}`} animate={{ width: `${pct}%` }} />
-      </div>
+      <GateStrip conquered={fc} small />
+      {showMerit && (
+        <div>
+          <div className="flex justify-between">
+            <span>
+              {nextMerit}年目末の論功行賞：兵力 {fmtJP(need)} で<span className="text-yellow-300">{RANKS[s.rank + 1].name}</span>へ
+            </span>
+            {k > 0 && <span className="text-fuchsia-300">伏線 {k}</span>}
+          </div>
+          <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+            <motion.div className={`h-full ${pct >= 100 ? 'bg-yellow-300' : 'bg-orange-500'}`} animate={{ width: `${pct}%` }} />
+          </div>
+        </div>
+      )}
+      {!showMerit && k > 0 && <div className="text-right text-fuchsia-300">伏線 {k}</div>}
     </div>
   );
 }
@@ -93,6 +101,8 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
   const [toast, setToast] = useState<Toast | null>(null);
   const [cutin, setCutin] = useState<CutinData | null>(null);
   const [choiceResult, setChoiceResult] = useState<ChoiceResult | null>(null);
+  /** 天下統一戦の結果（再生中） */
+  const [march, setMarch] = useState<{ state: GameState; result: MarchResult } | null>(null);
   /** スロットの演出が終わってから2択を開く */
   const [choiceOpen, setChoiceOpen] = useState(false);
   const [showLog, setShowLog] = useState(false);
@@ -188,9 +198,12 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
   }
 
   async function finishYear(cur: GameState) {
-    if (cur.done) {
-      track('play_complete');
-      onFinish(cur);
+    if (cur.year >= YEARS) {
+      // 第二幕：天下統一戦（全自動）
+      se.whoosh();
+      await showCutin({ title: '十年が過ぎた', sub: 'いざ、天下統一戦へ', tier: 'rainbow', kanji: '戦' }, 1200);
+      const { state: n, result } = runMarch(cur, rng);
+      setMarch({ state: n, result });
       return;
     }
     const { state: n, info } = endYear(cur);
@@ -267,7 +280,7 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
     const res = choiceDone.current;
     choiceDone.current = null;
     const r = lastResult.current;
-    if (r?.promotedTo !== undefined && !n.done) {
+    if (r?.promotedTo !== undefined) {
       se.promote();
       await showCutin({ title: `昇進！${RANKS[r.promotedTo].name}`, sub: `官職倍率 ${fmtMult(RANKS[r.promotedTo].mult)}`, tier: 'gold', kanji: '昇' }, 1300);
     }
@@ -276,16 +289,6 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
       se.whoosh();
       await showCutin({ title: `${g.name} 加入！`, sub: g.skillText, tier: g.rarity === 'SSR' ? 'rainbow' : 'gold', image: artUrl('card', g.id) ?? undefined, kanji: '将' }, 1400);
     }
-    if (n.done) {
-      const fin = n.final;
-      if (fin?.ok) {
-        se.jackpot();
-        await showCutin({ title: '皇帝即位', sub: '天下は、ここに定まった', tier: 'rainbow', kanji: '帝', image: artUrl('event', 'final') ?? undefined }, 2200);
-      } else {
-        se.defeat();
-        await showCutin({ title: fin?.kind === 'coup' ? '逆賊の汚名' : '夢、潰える', sub: '十年の乱世が終わった', tier: 'red', kanji: '終' }, 1800);
-      }
-    }
     res?.();
     await finishYear(n);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -293,10 +296,10 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
 
   // AUTO：手が空いたら自動でレバー
   useEffect(() => {
-    if (!auto || busy || s.done || s.pending || cutin) return;
+    if (!auto || busy || s.done || s.pending || cutin || march) return;
     const t = window.setTimeout(() => void lever(), 450);
     return () => window.clearTimeout(t);
-  }, [auto, busy, s.done, s.pending, cutin, lever]);
+  }, [auto, busy, s.done, s.pending, cutin, march, lever]);
 
   // スペースキー・Enter でレバー（PC）
   useEffect(() => {
@@ -407,7 +410,7 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
             data-testid="lever"
             className="flex-1 rounded-xl border-2 border-red-300 bg-gradient-to-b from-red-500 to-red-900 py-3 font-title text-2xl text-white shadow-[0_5px_0_rgba(0,0,0,0.55)] disabled:opacity-50"
           >
-            {isFinalYear ? '天下を取る！' : busy ? '…' : `${s.year}年目を回す`}
+            {busy ? '…' : isFinalYear ? '最後の年を回す' : `${s.year}年目を回す`}
           </motion.button>
           <div className="flex w-12 flex-col gap-1.5">
             <button
@@ -431,6 +434,16 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
       </div>
 
       <ChoiceModal inst={choiceOpen ? s.pending : null} result={choiceResult} auto={auto} speed={speed} autoKey={autoKey} onChoose={onChoose} onNext={onChoiceNext} />
+      {march && (
+        <MarchView
+          result={march.result}
+          speed={speed}
+          onDone={() => {
+            track('play_complete', { conquered: march.result.conquered });
+            onFinish(march.state);
+          }}
+        />
+      )}
       <Cutin data={cutin} onDone={() => cutinDone.current?.()} />
 
       <Modal open={showLog} onClose={() => setShowLog(false)} title="十年の年表">

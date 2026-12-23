@@ -1,10 +1,11 @@
 import { motion } from 'framer-motion';
 import { BookOpen, Download, Home, Link2, RotateCcw, Share2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { GateStrip } from '../components/MarchView';
 import { Portrait } from '../components/Portrait';
 import { artUrl } from '../data/art';
 import { GENERAL_BY_ID } from '../data/generals';
-import { ORIGIN_BY_ID, RANKS } from '../data/world';
+import { GATES, ORIGIN_BY_ID, RANKS } from '../data/world';
 import type { Breakdown, EndingDef, GameState } from '../types';
 import { highlights } from '../utils/engine';
 import { fmt, fmtJP, fmtMult } from '../utils/format';
@@ -13,7 +14,7 @@ import { track } from '../utils/track';
 
 export const GAME_TITLE = '三国志・乱世下剋上スロット';
 export const HASHTAG = '#乱世下剋上スロット';
-export const CATCH = '1タップで10年。無名から皇帝へ成り上がる三国志スロット';
+export const CATCH = '1タップで10年、そして十三州へ。無名から皇帝を目指す三国志スロット';
 
 export interface ResultInfo {
   s: GameState;
@@ -30,11 +31,27 @@ export interface ResultInfo {
 
 const TIER_COLOR: Record<EndingDef['tier'], string> = { legend: '#facc15', good: '#fde68a', mid: '#cbd5e1', bad: '#f87171' };
 
+/** 「9州制覇／益州で劉備に阻まれる（あと×1.4）」 */
+export function marchLine(r: ResultInfo): { head: string; sub: string } {
+  const m = r.s.march;
+  if (!m) return { head: '', sub: '' };
+  if (m.unified) return { head: '天下統一', sub: '十三州を平定し、皇帝に即位' };
+  const at = m.stoppedAt !== undefined ? GATES[m.stoppedAt] : null;
+  const who = at ? (m.stoppedAt === GATES.length - 1 ? m.steps[m.steps.length - 1]?.boss : at.boss) : undefined;
+  return {
+    head: `${m.conquered}州制覇`,
+    sub: at ? `${at.name}${who ? `で${GENERAL_BY_ID[who]?.name ?? ''}` : ''}に阻まれる（あと×${(m.gap ?? 1).toFixed(1)}）` : '',
+  };
+}
+
 export function shareText(r: ResultInfo) {
   const o = ORIGIN_BY_ID[r.s.origin];
+  const ml = marchLine(r);
   return [
     `【${GAME_TITLE}】`,
-    `${o.name}から${RANKS[r.s.rank].name}へ――「${r.ending.name}」`,
+    `${o.name}の天下統一戦：${ml.head}${r.s.march?.unified ? '！' : '/13'}`,
+    ml.sub && !r.s.march?.unified ? ml.sub : '',
+    `「${r.ending.name}」`,
     `覇業値 ${fmtJP(r.bd.total)}（${r.title}）`,
     r.daily ? `今日の乱世 ${r.daily.slice(5).replace('-', '/')}` : '',
     HASHTAG,
@@ -61,7 +78,15 @@ export function ResultCard({ r }: { r: ResultInfo }) {
           <span className="text-paper/60">▶</span>
           <span className="font-title text-[18px] text-yellow-300">{RANKS[r.s.rank].name}</span>
         </div>
-        <div className="mt-1 text-center font-title text-[38px] leading-none text-stroke" style={{ color: TIER_COLOR[r.ending.tier] }}>
+        <div className="mt-1 text-center" data-testid="card-march">
+          <span className="font-num text-[30px] leading-none text-yellow-300">{marchLine(r).head}</span>
+          {!r.s.march?.unified && <span className="ml-1 text-[13px] font-bold text-paper/80">/ 13州</span>}
+        </div>
+        <div className="mt-1">
+          <GateStrip conquered={r.s.march?.conquered ?? 0} stoppedAt={r.s.march?.stoppedAt} small />
+        </div>
+        {marchLine(r).sub && <div className="mt-0.5 text-center text-[11px] font-bold text-red-200">{marchLine(r).sub}</div>}
+        <div className="mt-1.5 text-center font-title text-[32px] leading-none text-stroke" style={{ color: TIER_COLOR[r.ending.tier] }}>
           {r.ending.name}
         </div>
         <div className="mt-1 text-center text-[11px] leading-snug text-paper/85">{r.ending.text}</div>
@@ -102,7 +127,7 @@ export function ResultCard({ r }: { r: ResultInfo }) {
             {hl.map((e, i) => (
               <li key={i} className="flex gap-1.5 text-[11px] leading-snug">
                 <span className="w-8 shrink-0 font-num text-yellow-300">{e.year}年</span>
-                <span className={e.tag === 'karma' ? 'text-fuchsia-200' : e.tag === 'final' ? 'font-bold text-yellow-100' : ''}>{e.text}</span>
+                <span className={e.tag === 'karma' ? 'text-fuchsia-200' : e.tag === 'march' ? 'font-bold text-yellow-100' : ''}>{e.text}</span>
               </li>
             ))}
           </ul>
@@ -227,7 +252,15 @@ export function Result({ r, onRetry, onHome, onZukan, challengeUrl }: { r: Resul
           onAnimationComplete={() => window.setTimeout(() => setStage((x) => (x === 'ending' ? 'build' : x)), 2600)}
           data-testid="ending-reveal"
         >
-          <div className="text-[13px] font-bold tracking-[0.4em] text-paper/70">ENDING</div>
+          <div className="font-num text-[40px] leading-none text-yellow-300">
+            {marchLine(r).head}
+            {r.s.march?.unified ? '' : <span className="ml-1 text-[16px] text-paper/80">/ 13州</span>}
+          </div>
+          <div className="mt-2 w-full">
+            <GateStrip conquered={r.s.march?.conquered ?? 0} stoppedAt={r.s.march?.stoppedAt} />
+          </div>
+          {marchLine(r).sub && <div className="mt-1 text-[13px] font-bold text-red-200">{marchLine(r).sub}</div>}
+          <div className="mt-2 text-[13px] font-bold tracking-[0.4em] text-paper/70">ENDING</div>
           {r.newEnding && <div className="mt-1 rounded bg-red-600 px-2 text-[12px] font-bold text-white">エンディング初到達！</div>}
           <motion.div
             className="mt-3 font-title text-[56px] leading-tight text-stroke"

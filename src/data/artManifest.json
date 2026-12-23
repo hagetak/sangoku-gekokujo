@@ -42,10 +42,14 @@
     "troop"
   ],
   "bg": [
+    "gate-bandit",
     "gate-chibi",
     "gate-guandu",
     "gate-hulao",
     "gate-luoyang",
+    "gate-remnant",
+    "gate-shenzhou",
+    "gate-sishui",
     "gate-yellow",
     "result-high",
     "result-low",

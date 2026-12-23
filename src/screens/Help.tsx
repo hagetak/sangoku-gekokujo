@@ -9,8 +9,12 @@ export function HelpBody() {
   return (
     <div className="space-y-3 text-[13px] leading-relaxed">
       <section>
-        <h3 className="font-title text-lg text-yellow-300">10年で皇帝へ</h3>
-        <p>1タップで1年。レバーを10回引くあいだに兵を集め、名将を登用し、官職を上げる。10年目の最終決戦に勝てば皇帝（×15）。</p>
+        <h3 className="font-title text-lg text-yellow-300">十年で鍛え、十三州へ</h3>
+        <p>
+          <b>第一幕</b>：1タップで1年。レバーを10回引くあいだに兵を集め、名将を登用し、官職を上げる。
+          <br />
+          <b>第二幕・天下統一戦</b>：鍛えた軍（＝覇業値）が13州を自動で攻め上がる。<b>何州まで行けるか</b>が勝負。13州すべてを制すれば皇帝（×15）。
+        </p>
       </section>
       <section>
         <h3 className="font-title text-lg text-yellow-300">図柄（3つそろうと大役）</h3>
@@ -34,14 +38,28 @@ export function HelpBody() {
         <p className="mt-1 text-[12px]">官職：{RANKS.map((r) => `${r.name}${fmtMult(r.mult)}`).join(' → ')}。2・4・6・8年目の終わりに兵力が足りていれば「論功行賞」で昇進。</p>
       </section>
       <section>
+        <h3 className="font-title text-lg text-yellow-300">天下統一戦のしくみ</h3>
+        <ul className="ml-4 list-disc text-[12px]">
+          <li>州ごとに必要な戦力がある。足りなければ一騎打ち（成功率は戦力の差しだい）</li>
+          <li>
+            <b>攻略の鍵</b>：州ごとに【武】【知】【仁】【覇】【水】【騎】などの鍵があり、持っていれば必要戦力が半分（例：徐州の呂布には武力95以上の将）
+          </li>
+          <li>州の主（呂布・袁紹・曹操…）が配下にいれば、その州は戦わずに降る</li>
+          <li>最後の州は宿敵。取り逃がした超大物や、裏切った配下が立ちはだかる</li>
+          <li>盟友がいれば一度だけ援軍。忠誠70以上の将は一度だけ決死の突撃で道を開く（その将は散る）</li>
+          <li>不穏な危険人物は、最初の強敵の前で寝返る</li>
+          <li>画面の「進軍予想」は、いまの戦力で確実に届く州の数</li>
+        </ul>
+      </section>
+      <section>
         <h3 className="font-title text-lg text-yellow-300">野望と人望の天秤</h3>
         <p>片方を上げると、もう片方が少し下がる。</p>
         <ul className="ml-4 list-disc text-[12px]">
           <li>
-            <b className="text-red-400">野望80以上：魔王・覇道モード</b> 毎年兵力×1.25。覇業値の倍率も上がるが、謀反と災厄が増える
+            <b className="text-red-400">野望80以上：魔王・覇道モード</b> 毎年兵力×1.25。覇業値の倍率も上がるが、謀反と災厄が増え、天下統一戦では州の主が連合する（必要戦力×1.4）
           </li>
           <li>
-            <b className="text-yellow-300">人望80以上：聖王・王道モード</b> 名将と昇進が出やすく、忠誠が下がりにくい。禅譲が成功しやすい
+            <b className="text-yellow-300">人望80以上：聖王・王道モード</b> 名将と昇進が出やすく、忠誠が下がりにくい。天下統一戦では主のいない州が戦わずに降り、どの州でも【仁】の鍵
           </li>
         </ul>
       </section>
@@ -51,11 +69,11 @@ export function HelpBody() {
       </section>
       <section>
         <h3 className="font-title text-lg text-yellow-300">2択と伏線</h3>
-        <p>謀反・超大物・時代の分岐で、1プレイに2〜3回、画面が暗転して2択になる。成功率は表示どおり。序盤の出来事（🔖伏線）が、数年後に恩返しや宿敵の再来として返ってくる。</p>
+        <p>謀反・超大物・時代の分岐・伏線回収で、1プレイに2〜3回、画面が暗転して2択になる。成功率は表示どおり。序盤の出来事（🔖伏線）が、数年後に恩返しや宿敵の再来として返ってくる。</p>
       </section>
       <section>
         <h3 className="font-title text-lg text-yellow-300">AUTO と今日の乱世</h3>
-        <p>AUTO はスロットも2択も自動で進め、結果画面で止まる。「今日の乱世」は全員が同じ運命（乱数）で遊ぶ日替わりモード。</p>
+        <p>AUTO はスロットも2択も天下統一戦も自動で進め、結果画面で止まる。「今日の乱世」は全員が同じ運命（乱数）で遊ぶ日替わりモード。</p>
       </section>
     </div>
   );

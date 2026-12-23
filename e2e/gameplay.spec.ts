@@ -1,16 +1,20 @@
 import { expect, setup, startGame, tap, test } from './helpers';
 
 test.describe('ゲームの流れ', () => {
+  test.setTimeout(180_000);
   test('AUTO で10年を走り切り、結果画面で止まる', async ({ page }) => {
     await setup(page, { 'rgks.auto': 'true' });
     await startGame(page, 'yellow', '/?seed=12345&o=yellow');
-    // AUTO はスロットも2択も自動。結果画面まで進む
-    await expect(page.getByTestId('result')).toBeVisible({ timeout: 80_000 });
+    // AUTO はスロットも2択も自動。10年後に天下統一戦 → 結果画面まで進む
+    await expect(page.getByTestId('march')).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByTestId('march-count')).toBeVisible();
+    await expect(page.getByTestId('result')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId('ending-reveal')).toBeVisible();
     await page.getByTestId('ending-reveal').click();
     await expect(page.getByTestId('result-card')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('result-card')).toContainText('覇業値');
     await expect(page.getByTestId('result-card')).toContainText('十年の年表');
+    await expect(page.getByTestId('card-march')).toContainText(/州制覇|天下統一/);
     // 結果画面では自動で次へ進まない
     await page.waitForTimeout(2500);
     await expect(page.getByTestId('retry')).toBeVisible();

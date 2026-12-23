@@ -1,5 +1,4 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { artUrl } from '../data/art';
 import { GENERAL_BY_ID } from '../data/generals';
@@ -8,16 +7,15 @@ import { se } from '../utils/sound';
 import { Portrait } from './Portrait';
 import { SymbolTile } from './SymbolTile';
 
-const KIND_LABEL: Record<string, string> = { rebel: '謀反警報', legend: '超大物出現', jade: '天命', era: '歴史の分岐', karma: '因果応報', final: '最終決戦' };
+const KIND_LABEL: Record<string, string> = { rebel: '謀反警報', legend: '超大物出現', jade: '天命', era: '歴史の分岐', karma: '因果応報' };
 const KIND_COLOR: Record<string, string> = {
   rebel: 'from-red-900 via-red-700 to-red-900',
   legend: 'from-yellow-700 via-amber-500 to-yellow-700',
   jade: 'from-yellow-600 via-yellow-300 to-yellow-600',
   era: 'from-sky-900 via-sky-600 to-sky-900',
   karma: 'from-fuchsia-900 via-fuchsia-600 to-fuchsia-900',
-  final: 'from-red-900 via-yellow-600 to-red-900',
 };
-const EVENT_ART: Record<string, string> = { rebel: 'rebel', final: 'final', karma: 'karma' };
+const EVENT_ART: Record<string, string> = { rebel: 'rebel', karma: 'karma' };
 
 /** 判定ルーレット：緑の範囲（成功率）に針が止まれば成功 */
 export function Roulette({ rate, roll, speed, onEnd }: { rate: number; roll: number; speed: number; onEnd: () => void }) {
@@ -90,7 +88,6 @@ export function ChoiceModal({ inst, result, auto, speed, autoKey, onChoose, onNe
   useEffect(() => {
     if (!inst) return;
     if (inst.kind === 'rebel') se.siren();
-    else if (inst.kind === 'final') se.gong();
     else se.whoosh();
   }, [inst]);
 
@@ -153,12 +150,6 @@ export function ChoiceModal({ inst, result, auto, speed, autoKey, onChoose, onNe
             </motion.div>
             <h2 className="mt-3 text-center font-title text-[28px] leading-tight text-yellow-200 text-stroke">{inst.title}</h2>
             <p className="mt-1 text-center text-[14px] font-bold leading-snug text-paper">{inst.text}</p>
-            {inst.warn && (
-              <p className="mt-2 flex items-center gap-1 rounded-lg bg-red-900/80 px-2 py-1 text-[12px] font-bold text-red-100">
-                <AlertTriangle size={14} />
-                {inst.warn.replace(/^⚠\s*/, '')}
-              </p>
-            )}
 
             {!result && (
               <div className="mt-4 grid w-full gap-2.5">

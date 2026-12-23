@@ -6,7 +6,7 @@ import { CHOICES, ERA_FORK, KARMA_CHOICE } from '../src/data/choices';
 import { ENDINGS } from '../src/data/endings';
 import { GENERALS, GENERAL_BY_ID, HATE_PAIRS, LEGENDS, SYNERGIES } from '../src/data/generals';
 import { HYPE_TABLE, ROLE_INFO, ROLE_WEIGHTS, SLOT_EVENTS, SYMBOLS } from '../src/data/slotEvents';
-import { ORIGINS, RANKS } from '../src/data/world';
+import { ERAS, GATES, ORIGINS, RANKS } from '../src/data/world';
 
 test('武将は25〜30名・id が重複しない・危険人物がいる', () => {
   assert.ok(GENERALS.length >= 25 && GENERALS.length <= 30);
@@ -38,6 +38,12 @@ test('2択の参照先が存在する', () => {
   for (const id of [...Object.values(ERA_FORK), ...Object.values(KARMA_CHOICE)]) assert.ok(CHOICES[id!], id);
 });
 
+test('天下統一戦は13州・州の主は実在の武将・必要戦力は増えていく', () => {
+  assert.equal(GATES.length, 13);
+  for (const g of GATES) if (g.boss) assert.ok(GENERAL_BY_ID[g.boss], g.boss);
+  for (let i = 1; i < GATES.length; i++) assert.ok(GATES[i].need > GATES[i - 1].need);
+});
+
 test('エンディングは10種前後・出身3種・官職6段', () => {
   assert.ok(ENDINGS.length >= 10 && ENDINGS.length <= 14);
   assert.equal(ORIGINS.length, 3);
@@ -52,6 +58,8 @@ test('画像マニフェストのファイルが実在し、武将は全員分�
   for (const [kind, keys] of Object.entries(m)) for (const k of keys) assert.ok(existsSync(`public/art/${kind}/${k}.webp`), `${kind}/${k}`);
   for (const g of GENERALS) assert.ok(m.card.includes(g.id), `絵がない: ${g.id}`);
   for (const s of Object.values(SYMBOLS)) assert.ok(m.symbol.includes(s.art), `図柄: ${s.art}`);
+  for (const x of [...GATES, ...ERAS]) assert.ok(m.bg.includes(x.bg), `背景: ${x.bg}`);
+  for (const e of ENDINGS) assert.ok(m.bg.includes(e.bg), `背景: ${e.bg}`);
 });
 
 test('匿名性：vite.config でソースマップを出さず console を消す', () => {

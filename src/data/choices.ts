@@ -1,9 +1,8 @@
 /**
- * 割り込み2択（謀反予兆・超大物・玉璽・時代の分岐・伏線回収）と最終決戦。
+ * 割り込み2択（謀反予兆・超大物・玉璽・時代の分岐・伏線回収）。
  * build で成功率まで計算して表示し、resolve は表示した成功率どおりに判定する。
  */
 import type { ChoiceInstance, ChoiceKind, ChoiceOption, ChoiceResult, EraId, GameState, KarmaId } from '../types';
-import { battleRate, betrayerOf, coupRate, rivalOf } from '../utils/final';
 import type { Rng } from '../utils/rng';
 import {
   addAmbition,
@@ -25,7 +24,6 @@ import {
   MAX_RETAINERS,
 } from '../utils/state';
 import { GENERAL_BY_ID } from './generals';
-import { EMPEROR } from './world';
 
 export interface ChoiceDef {
   id: string;
@@ -96,7 +94,7 @@ export const CHOICES: Record<string, ChoiceDef> = {
             d.betrayals++;
             plant(d, 'traitor_rival', 99, `${name}が離反`, gid);
             log(d, `${name}が謀反！兵の四割を奪って去った`, 9, 'rebel');
-            return { headline: '謀反！', text: `${name}が兵を率いて離反した。兵力-40%。いずれ宿敵として現れる…`, lost: gid };
+            return { headline: '謀反！', text: `${name}が兵を率いて離反した。兵力-40%。天下統一戦の最後に、宿敵として立ちはだかる…`, lost: gid };
           },
         );
       removeRetainer(d, gid);
@@ -179,8 +177,8 @@ export const CHOICES: Record<string, ChoiceDef> = {
       text: '五爪の龍が刻まれた玉璽が、いま手の中にある',
       symbol: 'jade',
       options: [
-        opt('seize', '玉璽を掲げる', '即昇進・野望+25・禅譲+20%／諸侯に狙われる', 'ambition'),
-        opt('gift', '帝へ献上する', '人望+25・兵力×1.3・禅譲+10%', 'virtue'),
+        opt('seize', '玉璽を掲げる', '即昇進・野望+25・進軍で洛陽が半分の戦力で落ちる／諸侯に狙われる', 'ambition'),
+        opt('gift', '帝へ献上する', '人望+25・兵力×1.3・進軍で洛陽が無血開城', 'virtue'),
       ],
     }),
     resolve: (d, key) => {
@@ -190,13 +188,13 @@ export const CHOICES: Record<string, ChoiceDef> = {
         setFlag(d, 'jade_held');
         plant(d, 'jade_held', 2, '玉璽を掲げた');
         log(d, `玉璽を掲げ${p !== undefined ? `、${rankName(p)}を名乗る` : 'た'}`, 9, 'jackpot');
-        return sure({ headline: '天命、我にあり', text: `${p !== undefined ? `${rankName(p)}に昇進！` : ''}野望+25。禅譲の成功率+20%`, promotedTo: p });
+        return sure({ headline: '天命、我にあり', text: `${p !== undefined ? `${rankName(p)}に昇進！` : ''}野望+25。天下統一戦で洛陽の必要戦力が半分に`, promotedTo: p });
       }
       addVirtue(d, 25);
       mulTroops(d, 1.3);
       setFlag(d, 'jade_gift');
       log(d, '玉璽を帝に献上し、天下の信を得た', 8, 'jackpot');
-      return sure({ headline: '忠義の献上', text: '人望+25・兵力×1.3。禅譲の成功率+10%' });
+      return sure({ headline: '忠義の献上', text: '人望+25・兵力×1.3。天下統一戦で洛陽は戦わずに開く' });
     },
   },
 
@@ -416,7 +414,7 @@ export const CHOICES: Record<string, ChoiceDef> = {
           () => {
             mulTroops(d, 0.65);
             log(d, `宿敵・${name}に敗れる。決戦で再び相まみえる`, 7, 'karma');
-            return { headline: '敗走', text: `兵力-35%。${name}は最後の決戦に現れるだろう…` };
+            return { headline: '敗走', text: `兵力-35%。${name}は天下統一戦の最後に現れるだろう…` };
           },
         );
       k.paid = true;
@@ -474,7 +472,7 @@ export const CHOICES: Record<string, ChoiceDef> = {
       kind: 'karma',
       title: '盟友の危機',
       text: '連合で轡を並べた盟友が窮地に陥り、援軍を求めてきた',
-      options: [opt('help', '援軍を送る', '兵力-15%・人望+20／決戦で盟友が味方（+10%）', 'virtue'), opt('abandon', '見捨てて領地を奪う', '兵力×1.5・野望+15', 'ambition')],
+      options: [opt('help', '援軍を送る', '兵力-15%・人望+20／天下統一戦で一度だけ援軍が来る', 'virtue'), opt('abandon', '見捨てて領地を奪う', '兵力×1.5・野望+15', 'ambition')],
     }),
     resolve: (d, key) => {
       const k = d.karma.find((x) => x.id === 'coalition_friend')!;
@@ -484,7 +482,7 @@ export const CHOICES: Record<string, ChoiceDef> = {
         addVirtue(d, 20);
         setFlag(d, 'ally');
         log(d, `${k.planted}年目の盟友を救い、終生の同盟を結ぶ`, 7, 'karma');
-        return sure({ headline: '盟友を救う', text: '兵力-15%・人望+20。最終決戦で盟友が駆けつける' });
+        return sure({ headline: '盟友を救う', text: '兵力-15%・人望+20。天下統一戦で負けそうな時、一度だけ盟友が駆けつける' });
       }
       mulTroops(d, 1.5);
       addAmbition(d, 15);
@@ -623,7 +621,7 @@ export const CHOICES: Record<string, ChoiceDef> = {
         title: '玉璽討伐軍',
         text: '玉璽を奪わんと、諸侯の連合軍が攻め寄せた！',
         symbol: 'jade',
-        options: [opt('fight', '迎え撃つ', '勝てば兵力×1.6・野望+10／敗れれば兵力-35%・玉璽を失う', 'ambition', rate), opt('hand', '玉璽を差し出す', '人望+15／禅譲ボーナスを失う', 'virtue')],
+        options: [opt('fight', '迎え撃つ', '勝てば兵力×1.6・野望+10／敗れれば兵力-35%・玉璽を失う', 'ambition', rate), opt('hand', '玉璽を差し出す', '人望+15／玉璽の効果を失う', 'virtue')],
       };
     },
     resolve: (d, key, rng, inst) => {
@@ -643,7 +641,7 @@ export const CHOICES: Record<string, ChoiceDef> = {
             mulTroops(d, 0.65);
             clearFlag(d, 'jade_held');
             log(d, '連合軍に敗れ、玉璽を奪われた', 8, 'karma');
-            return { headline: '玉璽を失う', text: '兵力-35%。禅譲ボーナスも消えた' };
+            return { headline: '玉璽を失う', text: '兵力-35%。玉璽の効果も消えた' };
           },
         );
       addVirtue(d, 15);
@@ -653,66 +651,6 @@ export const CHOICES: Record<string, ChoiceDef> = {
     },
   },
 
-  // 10年目：最終決戦
-  final: {
-    id: 'final',
-    kind: 'final',
-    build: (s) => {
-      const rival = rivalOf(s);
-      const betrayer = betrayerOf(s);
-      const coup = coupRate(s);
-      const battle = battleRate(s);
-      return {
-        id: 'final',
-        kind: 'final',
-        title: '天下分け目の決断',
-        text: `第十年。玉座はひとつ――${rival.grudge ? `${rival.title}が立ちはだかる` : `最強の敵は${rival.title}`}`,
-        gid: rival.id,
-        warn: betrayer ? `⚠ ${gname(betrayer)}が不穏（忠誠${s.retainers.find((r) => r.id === betrayer)?.loyalty}）：土壇場で裏切るかも（成功率-15%）` : undefined,
-        ctx: { rival: rival.id, rivalTitle: rival.title },
-        options: [
-          opt('coup', s.mode === 'holy' ? '天命の禅譲' : '禅譲クーデター', `帝に位を譲らせる。成功で皇帝（×15）／失敗で逆賊`, 'virtue', coup),
-          opt('battle', s.mode === 'demon' ? '魔王の天下決戦' : '天下最終決戦', `${rival.title}との一騎打ち。成功で皇帝＋兵力×1.5`, 'ambition', battle),
-        ],
-      };
-    },
-    resolve: (d, key, rng, inst) => {
-      const betrayer = betrayerOf(d);
-      const rival = String(inst.ctx?.rival ?? '');
-      const rate = rateOf(inst, key)!;
-      const r = roll(rng, rate);
-      if (betrayer) {
-        removeRetainer(d, betrayer);
-        d.betrayals++;
-        log(d, `決戦の直前、${gname(betrayer)}が裏切った`, 7, 'rebel');
-      }
-      if (key === 'coup') {
-        d.final = { kind: 'coup', ok: r.ok, betrayer, fromRank: d.rank };
-        if (r.ok) {
-          d.rank = EMPEROR;
-          log(d, '禅譲を受け、ついに皇帝として即位', 12, 'final');
-          return { ok: true, rolled: true, rate, roll: r.roll, headline: '皇帝即位！', text: '帝は震える手で位を譲った。官職倍率×15', promotedTo: EMPEROR, lost: betrayer };
-        }
-        mulTroops(d, 0.5);
-        setFlag(d, 'traitor');
-        log(d, '禅譲を迫るも失敗。逆賊の汚名を着る', 11, 'final');
-        return { ok: false, rolled: true, rate, roll: r.roll, headline: '逆賊！', text: '近衛兵が蜂起した。兵力-50%', lost: betrayer };
-      }
-      d.final = { kind: 'battle', ok: r.ok, rival, betrayer, fromRank: d.rank };
-      const grudge = d.karma.find((k) => k.gid === rival && (k.id === 'traitor_rival' || k.id === 'spared_rival') && !k.paid);
-      if (grudge) grudge.paid = true;
-      if (r.ok) {
-        d.rank = EMPEROR;
-        mulTroops(d, 1.5);
-        log(d, `天下決戦で${gname(rival)}を討ち、皇帝に`, 12, 'final');
-        return { ok: true, rolled: true, rate, roll: r.roll, headline: '天下統一！', text: `${gname(rival)}を討ち取った。皇帝に即位し兵力×1.5`, promotedTo: EMPEROR, lost: betrayer };
-      }
-      mulTroops(d, 0.4);
-      d.rank = Math.max(0, d.rank - 1);
-      log(d, `天下決戦で${gname(rival)}に敗れる`, 11, 'final');
-      return { ok: false, rolled: true, rate, roll: r.roll, headline: '敗北…', text: `${gname(rival)}の前に軍は崩れた。兵力-60%・官職-1`, lost: betrayer };
-    },
-  },
 };
 
 /** 時代ごとの分岐（各1回まで） */
