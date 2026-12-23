@@ -29,7 +29,7 @@ export function Roulette({ rate, roll, speed, onEnd }: { rate: number; roll: num
         setLanded(true);
         onEnd();
       },
-      1700 * speed,
+      1200 * speed,
     );
     return () => {
       window.clearInterval(id);
@@ -50,7 +50,7 @@ export function Roulette({ rate, roll, speed, onEnd }: { rate: number; roll: num
           className="absolute -top-0.5 bottom-[-2px] w-1.5 -translate-x-1/2 rounded bg-white shadow-[0_0_8px_2px_rgba(255,255,255,0.9)]"
           initial={{ left: '0%' }}
           animate={{ left: ['0%', '100%', '0%', '100%', `${Math.min(99, roll + 0.5)}%`] }}
-          transition={{ duration: 1.7 * speed, times: [0, 0.25, 0.5, 0.72, 1], ease: 'easeOut' }}
+          transition={{ duration: 1.2 * speed, times: [0, 0.25, 0.5, 0.72, 1], ease: 'easeOut' }}
         />
       </div>
       {landed && (
@@ -94,7 +94,7 @@ export function ChoiceModal({ inst, result, auto, speed, autoKey, onChoose, onNe
   // AUTO：少し見せてから自動で選ぶ
   useEffect(() => {
     if (!inst || !auto || chosen) return;
-    const t = window.setTimeout(() => pick(autoKey), 1500 * speed);
+    const t = window.setTimeout(() => pick(autoKey), 1000 * speed);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inst, auto, chosen, autoKey, speed]);
@@ -103,7 +103,7 @@ export function ChoiceModal({ inst, result, auto, speed, autoKey, onChoose, onNe
   const showText = !!result && (!result.rolled || rolled);
   useEffect(() => {
     if (!showText || !auto) return;
-    const t = window.setTimeout(onNext, 1900 * speed);
+    const t = window.setTimeout(onNext, 1300 * speed);
     return () => window.clearTimeout(t);
   }, [showText, auto, speed, onNext]);
   useEffect(() => {

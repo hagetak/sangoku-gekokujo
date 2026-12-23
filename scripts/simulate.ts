@@ -4,8 +4,8 @@
  *   pnpm sim -- --n 10000 --origin yellow
  */
 import { judgeEnding } from '../src/data/endings';
-import { autoChoose } from '../src/utils/ai';
-import { YEARS, choose, endYear, newGame, spin } from '../src/utils/engine';
+import { autoChoose, autoPick } from '../src/utils/ai';
+import { YEARS, choose, endYear, newGame, pickOffer, spin } from '../src/utils/engine';
 import { forecast, runMarch } from '../src/utils/march';
 import { mulberry32 } from '../src/utils/rng';
 import { breakdown } from '../src/utils/score';
@@ -26,6 +26,7 @@ export function playAuto(origin: OriginId, seed: number) {
   const kinds: string[] = [];
   for (;;) {
     s = spin(s, rng).state;
+    if (s.offer) s = pickOffer(s, autoPick(s.offer, s)).state;
     if (s.pending) {
       choices++;
       kinds.push(s.pending.id);
@@ -57,6 +58,7 @@ const pres: number[] = [];
 let fcDiff = 0;
 const uniFc: Record<number, number> = {};
 const modeConq: Record<string, number[]> = { none: [], demon: [], holy: [] };
+const yakuN: Record<number, number> = {};
 let demon = 0, holy = 0, betray = 0, retain = 0, syn = 0;
 for (let i = 0; i < N; i++) {
   const origin = ORIGIN === 'random' ? origins[i % 3] : (ORIGIN as OriginId);
@@ -69,6 +71,7 @@ for (let i = 0; i < N; i++) {
   const m = r.s.march!;
   rankBefore[m.rankBefore] = (rankBefore[m.rankBefore] ?? 0) + 1;
   conq.push(m.conquered);
+  yakuN[r.s.yaku.length] = (yakuN[r.s.yaku.length] ?? 0) + 1;
   pres.push(r.pre);
   fcDiff += m.conquered - r.fc;
   if (m.unified) uniFc[r.fc] = (uniFc[r.fc] ?? 0) + 1;
@@ -93,6 +96,7 @@ console.log(`兵力   p10 ${fmt(pct(troops, 0.1))} / p50 ${fmt(pct(troops, 0.5))
 pres.sort((a, b) => a - b);
 console.log(`進軍前の戦力 p10 ${fmt(pct(pres, 0.1))} / p50 ${fmt(pct(pres, 0.5))} / p90 ${fmt(pct(pres, 0.9))} / p99 ${fmt(pct(pres, 0.99))}`);
 console.log(`進軍前の官職: ${Object.entries(rankBefore).map(([k, v]) => `${k}:${P(v)}`).join(' ')}`);
+console.log(`役札の種類: ${Object.entries(yakuN).sort(([a], [b]) => +a - +b).map(([k, v]) => `${k}:${P(v)}`).join(" ")}`);
 const cd: Record<number, number> = {};
 for (const c of conq) cd[c] = (cd[c] ?? 0) + 1;
 console.log(`制覇数: ${Object.entries(cd).map(([k, v]) => `${k}:${P(v)}`).join(' ')}`);

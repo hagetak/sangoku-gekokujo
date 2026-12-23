@@ -134,7 +134,7 @@ export function RetainerBar({ s, onPick }: { s: GameState; onPick?: (gid: string
         const r = s.retainers[i];
         if (!r)
           return (
-            <div key={`e${i}`} className="flex aspect-[3/4] items-center justify-center rounded-lg border border-dashed border-yellow-800/60 bg-black/30 text-[10px] text-paper/40">
+            <div key={`e${i}`} className="flex aspect-[3/4] short:aspect-[5/4] items-center justify-center rounded-lg border border-dashed border-yellow-800/60 bg-black/30 text-[10px] text-paper/40">
               空き
             </div>
           );
@@ -148,7 +148,7 @@ export function RetainerBar({ s, onPick }: { s: GameState; onPick?: (gid: string
             initial={{ scale: 0.4, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             onClick={() => onPick?.(r.id)}
-            className={`relative aspect-[3/4] rounded-lg ${red ? 'loyal-red' : ''}`}
+            className={`relative aspect-[3/4] short:aspect-[5/4] rounded-lg ${red ? 'loyal-red' : ''}`}
             aria-label={`${g.name} 忠誠${r.loyalty}`}
           >
             <Portrait gid={r.id} className="h-full w-full" />

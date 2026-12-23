@@ -5,7 +5,8 @@ import { ChoiceModal } from '../components/ChoiceModal';
 import { GateStrip, MarchView } from '../components/MarchView';
 import { Cutin, type CutinData } from '../components/FX';
 import { BalanceGauge, RankBadge, RetainerBar, ScoreBoard, YearBar } from '../components/Hud';
-import { SlotMachine, type SpinView } from '../components/SlotMachine';
+import { SlotMachine, roleName, type SpinView } from '../components/SlotMachine';
+import { OfferPick, Paytable } from '../components/SlotExtras';
 import { Modal } from '../components/ui';
 import { artUrl, preload } from '../data/art';
 import { GENERAL_BY_ID } from '../data/generals';
@@ -13,7 +14,7 @@ import { ROLE_INFO, SYMBOLS } from '../data/slotEvents';
 import { ERAS, GATES, MERIT_THRESHOLD, RANKS, eraOf } from '../data/world';
 import type { ChoiceResult, GameState, MarchResult, SpinOutcome } from '../types';
 import { autoChoose } from '../utils/ai';
-import { YEARS, choose, endYear, spin } from '../utils/engine';
+import { YEARS, choose, endYear, pickOffer, spin } from '../utils/engine';
 import { forecast, runMarch } from '../utils/march';
 import { fmt, fmtJP, fmtMult } from '../utils/format';
 import type { Rng } from '../utils/rng';
@@ -35,7 +36,7 @@ interface Props {
 }
 
 /** 予告の長さ（ms）。段階が上がるほどじらす */
-const HYPE_MS = [0, 650, 1100, 1600];
+const HYPE_MS = [0, 400, 650, 950];
 
 /** 次の目標：天下統一戦の進軍予想と、論功行賞までの兵力 */
 function GoalRow({ s }: { s: GameState }) {
@@ -108,12 +109,21 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
   const [showLog, setShowLog] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   const [hypeFlash, setHypeFlash] = useState(0);
-  const speed = fast || auto ? 0.6 : 1;
+  const [showPay, setShowPay] = useState(false);
+  /** タップで早送り：増えるたびにリール・待ち・カットインを1つ飛ばす */
+  const [skipN, setSkipN] = useState(0);
+  const skippers = useRef(new Set<() => void>());
+  const offerDone = useRef<((gid: string) => void) | null>(null);
+  const speed = fast || auto ? 0.5 : 1;
   const speedRef = useRef(speed);
   useEffect(() => {
     speedRef.current = speed;
   }, [speed]);
   const alive = useRef(true);
+  const busyRef = useRef(busy);
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
   const reelDone = useRef<(() => void) | null>(null);
   const cutinDone = useRef<(() => void) | null>(null);
   const choiceDone = useRef<(() => void) | null>(null);
@@ -133,24 +143,39 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
     };
   }, []);
 
-  const wait = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms * speedRef.current));
+  const wait = (ms: number) =>
+    new Promise<void>((resolve) => {
+      const end = () => {
+        skippers.current.delete(end);
+        window.clearTimeout(id);
+        resolve();
+      };
+      const id = window.setTimeout(end, ms * speedRef.current);
+      skippers.current.add(end);
+    });
+  const skip = () => {
+    setSkipN((n) => n + 1);
+    for (const f of [...skippers.current]) f();
+  };
   const showCutin = (d: Omit<CutinData, 'key'>, ms = 1300) =>
     new Promise<void>((resolve) => {
       let finished = false;
       const end = () => {
         if (finished) return;
         finished = true;
+        skippers.current.delete(end);
         setCutin(null);
         cutinDone.current = null;
-        window.setTimeout(resolve, 180);
+        window.setTimeout(resolve, 120);
       };
       cutinDone.current = end;
+      skippers.current.add(end);
       setCutin({ ...d, key: Date.now() + Math.random() });
       window.setTimeout(end, ms * speedRef.current);
     });
 
   /** スロットの結果を見せる（差分・登用・昇進・覚醒・謀反） */
-  async function presentOutcome(o: SpinOutcome) {
+  async function presentOutcome(o: SpinOutcome, cur: GameState) {
     const info = ROLE_INFO[o.role];
     const lines: Toast['lines'] = [];
     const dT = o.after.troops - o.before.troops;
@@ -162,7 +187,8 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
     if (o.recruited) lines.push({ t: `${gname(o.recruited)} 加入`, c: '#6ee7b7' });
     if (o.converted) lines.push({ t: `${gname(o.converted)}は兵を残して去った`, c: '#a8a29e' });
     if (o.planted) lines.push({ t: '伏線が張られた…', c: '#f0abfc' });
-    setToast({ key: Date.now(), title: `${info.count ? `【${info.label}】` : ''}${o.title}`, text: o.text, lines });
+    if (o.newYaku) lines.push({ t: `役札+1（${cur.yaku.length}/7）`, c: '#facc15' });
+    setToast({ key: Date.now(), title: info.count ? roleName(o.role) : 'ハズレ', text: `${o.title}：${o.text}`, lines });
     if (info.count === 3) {
       buzz(o.role === 'jade3' ? [60, 40, 60, 40, 160] : o.role === 'fire3' ? [200] : [50, 30, 80]);
       if (o.role === 'jade3') se.jackpot();
@@ -172,18 +198,23 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
 
     if (o.recruited) {
       const g = GENERAL_BY_ID[o.recruited];
-      if (g.rarity === 'SSR' || g.rarity === 'SR') {
+      // 2人から選んだときは選んだ画面で見せているので、カットインは天下の名将（SSR）だけ
+      if (g.rarity === 'SSR' && !o.offer) {
         se.whoosh();
-        await showCutin({ title: `${g.name} 登用！`, sub: g.skillText, tier: g.rarity === 'SSR' ? 'rainbow' : 'gold', image: artUrl('card', g.id) ?? undefined, kanji: '将' }, 1500);
-      } else await wait(500);
+        await showCutin({ title: `${g.name} 登用！`, sub: g.skillText, tier: 'rainbow', image: artUrl('card', g.id) ?? undefined, kanji: '将' }, 1100);
+      }
+    }
+    if (o.yakuBonus) {
+      se.fanfare(true);
+      await showCutin({ title: `役札${o.yakuBonus.count}種 天運！`, sub: `兵力 ${fmtMult(o.yakuBonus.mult)}`, tier: o.yakuBonus.count >= 5 ? 'rainbow' : 'gold', kanji: '運' }, 1000);
     }
     if (o.promotedTo !== undefined) {
       se.promote();
-      await showCutin({ title: `昇進！${RANKS[o.promotedTo].name}`, sub: `官職倍率 ${fmtMult(RANKS[o.promotedTo].mult)}`, tier: 'gold', kanji: '昇' }, 1400);
+      await showCutin({ title: `昇進！${RANKS[o.promotedTo].name}`, sub: `官職倍率 ${fmtMult(RANKS[o.promotedTo].mult)}`, tier: 'gold', kanji: '昇' }, 1000);
     }
     for (const gid of o.defected) {
       se.siren();
-      await showCutin({ title: `謀反！${gname(gid)}離反`, sub: '兵の一部を連れて去った', tier: 'red', image: artUrl('card', gid) ?? undefined, kanji: '叛' }, 1500);
+      await showCutin({ title: `謀反！${gname(gid)}離反`, sub: '兵の一部を連れて去った', tier: 'red', image: artUrl('card', gid) ?? undefined, kanji: '叛' }, 1100);
     }
     if (o.modeChange && o.modeChange !== 'none') {
       se.awaken(o.modeChange);
@@ -191,17 +222,17 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
         o.modeChange === 'demon'
           ? { title: '魔王・覇道モード', sub: '毎年 兵力×1.25！ただし謀反と災厄が増える', tier: 'red', kanji: '魔', image: artUrl('event', 'demon') ?? undefined }
           : { title: '聖王・王道モード', sub: '名将・昇進が出やすく、忠誠が下がりにくい', tier: 'gold', kanji: '聖', image: artUrl('event', 'holy') ?? undefined },
-        1700,
+        1200,
       );
     }
-    await wait(info.count >= 2 ? 900 : 650);
+    await wait(info.count >= 2 ? 450 : 250);
   }
 
   async function finishYear(cur: GameState) {
     if (cur.year >= YEARS) {
       // 第二幕：天下統一戦（全自動）
       se.whoosh();
-      await showCutin({ title: '十年が過ぎた', sub: 'いざ、天下統一戦へ', tier: 'rainbow', kanji: '戦' }, 1200);
+      await showCutin({ title: '十年が過ぎた', sub: 'いざ、天下統一戦へ', tier: 'rainbow', kanji: '戦' }, 1000);
       const { state: n, result } = runMarch(cur, rng);
       setMarch({ state: n, result });
       return;
@@ -210,18 +241,18 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
     setS(n);
     if (info.promotedTo !== undefined) {
       se.promote();
-      await showCutin({ title: `論功行賞 ${RANKS[info.promotedTo].name}`, sub: `兵力の功で昇進。官職倍率 ${fmtMult(RANKS[info.promotedTo].mult)}`, tier: 'gold', kanji: '功' }, 1400);
+      await showCutin({ title: `論功行賞 ${RANKS[info.promotedTo].name}`, sub: `兵力の功で昇進。官職倍率 ${fmtMult(RANKS[info.promotedTo].mult)}`, tier: 'gold', kanji: '功' }, 1000);
     }
     if (info.eraChanged) {
       const era = eraOf(n.year);
       se.gong();
-      await showCutin({ title: era.name, sub: `${n.year}年目 ── ${era.tagline}`, tier: n.year >= 9 ? 'rainbow' : 'blue', kanji: era.name.slice(0, 1) }, 1600);
+      await showCutin({ title: era.name, sub: `${n.year}年目 ── ${era.tagline}`, tier: n.year >= 9 ? 'rainbow' : 'blue', kanji: era.name.slice(0, 1) }, 1000);
     }
     setBusy(false);
   }
 
   const lever = useCallback(async () => {
-    if (busy || sRef.current.done || sRef.current.pending) return;
+    if (busy || sRef.current.done || sRef.current.pending || sRef.current.offer) return;
     setBusy(true);
     setToast(null);
     se.click();
@@ -239,21 +270,33 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
     // リール
     await new Promise<void>((resolve) => {
       reelDone.current = resolve;
-      setView({ id: Date.now(), symbols: outcome.symbols, reach: outcome.reach, revival: outcome.revival, hype: outcome.hype });
+      setView({ id: Date.now(), role: outcome.role, symbols: outcome.symbols, reach: outcome.reach, revival: outcome.revival, hype: outcome.hype });
     });
     setHypeFlash(0);
     setHypeText('');
     if (!alive.current) return;
-    setS(next);
-    await presentOutcome(outcome);
+    let cur = next;
+    let o = outcome;
+    setS(cur);
+    if (cur.offer) {
+      // 名将登用：2人から選ぶ（OfferPick が onPick）
+      const gid = await new Promise<string>((resolve) => (offerDone.current = resolve));
+      offerDone.current = null;
+      const r = pickOffer(cur, gid);
+      cur = r.state;
+      o = { ...o, recruited: r.recruited, converted: r.converted, replaced: r.replaced, after: { troops: cur.troops, ambition: cur.ambition, virtue: cur.virtue } };
+      setS(cur);
+      sRef.current = cur;
+    }
+    await presentOutcome(o, cur);
     if (!alive.current) return;
-    if (next.pending) {
+    if (cur.pending) {
       // 2択へ（ChoiceModal が処理し、終わったら choiceDone）
       setChoiceOpen(true);
       await new Promise<void>((resolve) => (choiceDone.current = resolve));
       return;
     }
-    await finishYear(next);
+    await finishYear(cur);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busy, rng]);
 
@@ -282,12 +325,12 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
     const r = lastResult.current;
     if (r?.promotedTo !== undefined) {
       se.promote();
-      await showCutin({ title: `昇進！${RANKS[r.promotedTo].name}`, sub: `官職倍率 ${fmtMult(RANKS[r.promotedTo].mult)}`, tier: 'gold', kanji: '昇' }, 1300);
+      await showCutin({ title: `昇進！${RANKS[r.promotedTo].name}`, sub: `官職倍率 ${fmtMult(RANKS[r.promotedTo].mult)}`, tier: 'gold', kanji: '昇' }, 1000);
     }
     if (r?.recruited) {
       const g = GENERAL_BY_ID[r.recruited];
       se.whoosh();
-      await showCutin({ title: `${g.name} 加入！`, sub: g.skillText, tier: g.rarity === 'SSR' ? 'rainbow' : 'gold', image: artUrl('card', g.id) ?? undefined, kanji: '将' }, 1400);
+      await showCutin({ title: `${g.name} 加入！`, sub: g.skillText, tier: g.rarity === 'SSR' ? 'rainbow' : 'gold', image: artUrl('card', g.id) ?? undefined, kanji: '将' }, 1100);
     }
     res?.();
     await finishYear(n);
@@ -296,22 +339,24 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
 
   // AUTO：手が空いたら自動でレバー
   useEffect(() => {
-    if (!auto || busy || s.done || s.pending || cutin || march) return;
-    const t = window.setTimeout(() => void lever(), 450);
+    if (!auto || busy || s.done || s.pending || s.offer || cutin || march) return;
+    const t = window.setTimeout(() => void lever(), 400);
     return () => window.clearTimeout(t);
-  }, [auto, busy, s.done, s.pending, cutin, march, lever]);
+  }, [auto, busy, s.done, s.pending, s.offer, cutin, march, lever]);
 
   // スペースキー・Enter でレバー（PC）
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.key === ' ' || e.key === 'Enter') && !sRef.current.pending && !showLog) {
+      if ((e.key === ' ' || e.key === 'Enter') && !sRef.current.pending && !sRef.current.offer && !showLog && !showPay) {
         e.preventDefault();
-        void lever();
+        if (busyRef.current) skip();
+        else void lever();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [lever, showLog]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lever, showLog, showPay]);
 
   const era = eraOf(s.year);
   const bg = artUrl('bg', era.bg);
@@ -322,7 +367,13 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
   const dr = detail ? s.retainers.find((r) => r.id === detail) : undefined;
 
   return (
-    <div className="relative isolate mx-auto flex min-h-[100dvh] max-w-md flex-col overflow-hidden">
+    <div
+      className="relative isolate mx-auto flex min-h-[100dvh] max-w-md flex-col overflow-hidden"
+      onClick={() => {
+        // 演出中はどこをタップしても早送り（2択・登用・天下統一戦の画面は除く）
+        if (busy && !s.pending && !s.offer && !march && !choiceOpen) skip();
+      }}
+    >
       {/* 背景：時代の絵＋覚醒モード */}
       <AnimatePresence>
         <motion.div key={era.id} className="absolute inset-0 -z-10" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.8 }}>
@@ -333,7 +384,7 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
       {s.mode !== 'none' && <div className={`pointer-events-none absolute inset-0 -z-0 mode-${s.mode}`} />}
       {hypeFlash >= 2 && <div className={`pointer-events-none absolute inset-0 z-10 ${hypeFlash === 3 ? 'hype-vignette-3 rainbow' : 'hype-vignette-2'}`} />}
 
-      <div className="relative z-0 flex flex-1 flex-col gap-2 px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-[max(8px,env(safe-area-inset-top))]">
+      <div className="relative z-0 flex flex-1 flex-col gap-2 short:gap-1 px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-[max(8px,env(safe-area-inset-top))]">
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
             <YearBar s={s} />
@@ -347,7 +398,7 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
         <ScoreBoard s={s} />
         <BalanceGauge s={s} />
         <RetainerBar s={s} onPick={setDetail} />
-        <div className="flex min-h-[20px] flex-wrap gap-1">
+        <div className={`flex min-h-[20px] flex-wrap gap-1 ${syn.length ? '' : 'short:hidden'}`}>
           {syn.length ? (
             syn.map((x) => (
               <span key={x.id} className="rounded-full border border-emerald-400/70 bg-emerald-950/80 px-2 py-0.5 text-[10.5px] font-bold text-emerald-200">
@@ -359,8 +410,8 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
           )}
         </div>
 
-        <div className="relative mt-1">
-          <SlotMachine view={view} speed={speed} hypeText={hypeText} onDone={() => reelDone.current?.()} />
+        <div className="relative mt-1 short:mt-0">
+          <SlotMachine view={view} speed={speed} skip={skipN} hypeText={hypeText} yaku={s.yaku} onPaytable={() => !busy && setShowPay(true)} onDone={() => reelDone.current?.()} />
         </div>
 
         <GoalRow s={s} />
@@ -402,15 +453,17 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
           </button>
           <motion.button
             type="button"
-            onClick={() => void lever()}
-            disabled={busy || !!s.pending || s.done}
+            onClick={() => {
+              if (!busy) void lever();
+            }}
+            disabled={!!s.pending || !!s.offer || s.done}
             whileTap={{ scale: 0.95 }}
             animate={!busy && !s.pending ? { scale: [1, 1.03, 1] } : { scale: 1 }}
             transition={{ repeat: Infinity, duration: 1.2 }}
             data-testid="lever"
             className="flex-1 rounded-xl border-2 border-red-300 bg-gradient-to-b from-red-500 to-red-900 py-3 font-title text-2xl text-white shadow-[0_5px_0_rgba(0,0,0,0.55)] disabled:opacity-50"
           >
-            {busy ? '…' : isFinalYear ? '最後の年を回す' : `${s.year}年目を回す`}
+            {busy ? <span className="text-[18px]">タップで早送り ▶▶</span> : isFinalYear ? '最後の年を回す' : `${s.year}年目を回す`}
           </motion.button>
           <div className="flex w-12 flex-col gap-1.5">
             <button
@@ -433,6 +486,8 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
         </div>
       </div>
 
+      {s.offer && <OfferPick key={s.offer.join()} s={s} auto={auto} speed={speed} onPick={(gid) => offerDone.current?.(gid)} />}
+      <Paytable open={showPay} onClose={() => setShowPay(false)} yaku={s.yaku} />
       <ChoiceModal inst={choiceOpen ? s.pending : null} result={choiceResult} auto={auto} speed={speed} autoKey={autoKey} onChoose={onChoose} onNext={onChoiceNext} />
       {march && (
         <MarchView

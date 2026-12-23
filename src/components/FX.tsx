@@ -82,6 +82,7 @@ export function Cutin({ data, onDone }: { data: CutinData | null; onDone: () => 
               {data.sub && <div className="mt-1 font-body text-[15px] font-bold text-white drop-shadow">{data.sub}</div>}
             </div>
           </motion.div>
+          <div className="absolute bottom-[max(20px,env(safe-area-inset-bottom))] text-[11px] font-bold text-white/60">タップで次へ</div>
         </motion.div>
       )}
     </AnimatePresence>

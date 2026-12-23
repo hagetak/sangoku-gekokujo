@@ -31,16 +31,28 @@ test.describe('ゲームの流れ', () => {
       if (await choice.isVisible().catch(() => false)) {
         await tap(choice.locator('[data-testid^="opt-"]').first());
         await tap(page.getByTestId('choice-next'), 20_000);
+        await expect(choice).toHaveCount(0);
+        continue;
+      }
+      const offer = page.getByTestId('offer');
+      if (await offer.isVisible().catch(() => false)) {
+        // 名将登用：2人から選ぶ
+        await tap(offer.locator('[data-testid^="offer-"]').first());
+        await expect(offer).toHaveCount(0);
         continue;
       }
       const lever = page.getByTestId('lever');
       if (await lever.isEnabled().catch(() => false)) await lever.click({ force: true });
-      await page.waitForTimeout(400);
+      // 演出中はレバーをもう一度タップすると早送り
+      await page.waitForTimeout(150);
+      await lever.click({ force: true }).catch(() => {});
+      await page.waitForTimeout(250);
       // カットインはタップで閉じられる
       const alert = page.getByRole('alert');
       if (await alert.isVisible().catch(() => false)) await alert.click({ force: true }).catch(() => {});
-      await expect(page.getByTestId('toast').or(page.getByTestId('choice'))).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId('toast').or(page.getByTestId('choice')).or(offer).first()).toBeVisible({ timeout: 15_000 });
+      if (await page.getByTestId('toast').isVisible().catch(() => false)) await expect(page.getByTestId('role-label')).toBeVisible();
     }
-    await expect(page.getByTestId('toast').or(page.getByTestId('choice')).or(page.getByTestId('result'))).toBeVisible();
+    await expect(page.getByTestId('toast').or(page.getByTestId('choice')).or(page.getByTestId('result')).first()).toBeVisible();
   });
 });

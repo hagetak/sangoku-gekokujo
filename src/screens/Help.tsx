@@ -31,6 +31,13 @@ export function HelpBody() {
           ))}
         </ul>
         <p className="mt-1 text-[12px] text-paper/75">予告は 通常 → チャンス → 激アツ → 超激アツ。超激アツは大当たり濃厚。</p>
+        <p className="mt-1 text-[12px] text-paper/75">
+          <b className="text-yellow-200">役札</b>：3つ揃いを初めて出すと1枚。3種で兵力×1.1、4種で×1.2、5種で×1.5。くわしくはスロットの「役表」。
+          <br />
+          <b className="text-yellow-200">名将登用</b>（名馬×3）は2人の候補からどちらかを選べる。
+          <br />
+          演出中は画面のどこをタップしても早送りできる。
+        </p>
       </section>
       <section>
         <h3 className="font-title text-lg text-yellow-300">覇業値の計算</h3>

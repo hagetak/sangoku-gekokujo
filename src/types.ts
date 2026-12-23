@@ -156,6 +156,10 @@ export interface GameState {
   forks: string[];
   /** 次の年の予告を底上げ（軍師の献策） */
   hypeFloor: Hype;
+  /** 揃えた3つ揃いの役（役札。重複なし） */
+  yaku: Role[];
+  /** 名将登用の2人（選ぶまでレバーは止まる） */
+  offer?: [string, string];
   /** 天下統一戦の結果 */
   march?: MarchResult;
   pending: ChoiceInstance | null;
@@ -185,6 +189,13 @@ export interface SpinOutcome {
   after: Deltas;
   promotedTo?: number;
   recruited?: string;
+  /** 名将登用：2人から選ぶ */
+  offer?: [string, string];
+  replaced?: string;
+  /** 新しく揃えた役札（初めての3つ揃い） */
+  newYaku?: Role;
+  /** 役札がそろって天運ボーナス */
+  yakuBonus?: { count: number; mult: number };
   /** 配下がいっぱいで兵に変えた武将 */
   converted?: string;
   defected: string[];

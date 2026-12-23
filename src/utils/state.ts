@@ -26,6 +26,8 @@ export function cloneState(s: GameState): GameState {
     met: [...s.met],
     flags: [...s.flags],
     forks: [...s.forks],
+    yaku: [...s.yaku],
+    offer: s.offer,
     pending: s.pending,
     march: s.march,
   };

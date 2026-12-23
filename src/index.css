@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* 背の低い画面（iPhone SE など）向けの詰め */
+@custom-variant short (@media (max-height: 740px));
 
 @theme {
   --font-title: 'Zen Antique', 'Hiragino Mincho ProN', serif;

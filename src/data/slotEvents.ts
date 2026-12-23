@@ -33,6 +33,25 @@ export const ROLE_INFO: Record<Role, { symbol: SymbolId | null; count: 0 | 2 | 3
   fire3: { symbol: 'fire', count: 3, label: '災厄' },
 };
 
+/** 役の効果（役表・結果の帯に出す短い説明） */
+export const ROLE_EFFECT: Record<Role, string> = {
+  bara: '何もなし（税収だけ）',
+  troop2: '兵力 ×1.35',
+  troop3: '兵力 ×1.9',
+  ribbon2: '兵力＋・人望+3',
+  ribbon3: '昇進（官職倍率UP）',
+  horse2: '武将が1人仕官',
+  horse3: '2人から選んで登用／超大物',
+  sword2: '野望 +8',
+  sword3: '野望 +20・兵力 ×1.15',
+  peach2: '人望 +8',
+  peach3: '人望 +20・忠誠 +10',
+  fan2: '忠誠 +12',
+  fan3: '忠誠 +25・次の年は激アツ以上',
+  jade3: '天命の2択（超大当たり）',
+  fire3: '兵力 ×0.7・忠誠 -8',
+};
+
 /** 内部抽選の基本の重み（合計100）。出身・モード・配下・時代で補正する（engine.ts roleWeights） */
 export const ROLE_WEIGHTS: Record<Role, number> = {
   bara: 10,

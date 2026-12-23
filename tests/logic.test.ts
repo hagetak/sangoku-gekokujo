@@ -4,8 +4,8 @@ import { CHOICES } from '../src/data/choices';
 import { ENDINGS, judgeEnding } from '../src/data/endings';
 import { RANKS } from '../src/data/world';
 import type { GameState, OriginId } from '../src/types';
-import { autoChoose } from '../src/utils/ai';
-import { MAX_INTERRUPTS, YEARS, choose, endYear, layout, newGame, roleWeights, spin } from '../src/utils/engine';
+import { autoChoose, autoPick } from '../src/utils/ai';
+import { MAX_INTERRUPTS, YEARS, choose, endYear, layout, newGame, pickOffer, roleWeights, spin } from '../src/utils/engine';
 import { forecast, gateNeed, runMarch } from '../src/utils/march';
 import { GATES } from '../src/data/world';
 import { mulberry32 } from '../src/utils/rng';
@@ -19,6 +19,7 @@ function play(origin: OriginId, seed: number) {
   let spins = 0;
   for (;;) {
     s = spin(s, rng).state;
+    if (s.offer) s = pickOffer(s, autoPick(s.offer, s)).state;
     spins++;
     if (s.pending) {
       choices++;
@@ -165,6 +166,7 @@ test('予想は判定なしの下限（実際の制覇数は予想を下回り�
     let s = newGame('yellow', i);
     for (;;) {
       s = spin(s, rng).state;
+      if (s.offer) s = pickOffer(s, autoPick(s.offer, s)).state;
       if (s.pending) s = choose(s, autoChoose(s.pending, s), rng).state;
       if (s.year >= YEARS) break;
       s = endYear(s).state;
@@ -185,4 +187,31 @@ test('エンディングはすべて判定先が存在し、皇帝・敗北の�
   for (const id of ['rakujitsu', 'rakuyo', 'sanbun', 'maou', 'seiou']) assert.ok(seen.has(id), `${id} が出ない`);
   assert.ok(seen.size >= 8, `出たエンディング ${seen.size} 種`);
   assert.equal(new Set(ENDINGS.map((e) => e.id)).size, ENDINGS.length);
+});
+
+test('名将登用は2人から選べ、選んだ方だけが加わる', () => {
+  let found = 0;
+  for (let i = 0; i < 400 && found < 20; i++) {
+    const rng = mulberry32(5000 + i);
+    const s = spin(newGame('governor', 5000 + i), rng).state;
+    if (!s.offer) continue;
+    found++;
+    const [a, b] = s.offer;
+    assert.notEqual(a, b);
+    const r = pickOffer(s, b);
+    assert.equal(r.state.offer, undefined);
+    assert.ok(r.state.retainers.some((x) => x.id === b));
+    assert.ok(!r.state.retainers.some((x) => x.id === a));
+    assert.throws(() => pickOffer(r.state, a));
+  }
+  assert.ok(found >= 10, `offer ${found}`);
+});
+
+test('役札：初めての3つ揃いだけが増え、3種で天運ボーナス', () => {
+  for (let i = 0; i < 300; i++) {
+    const s = play('warrior', 7000 + i).s;
+    assert.equal(new Set(s.yaku).size, s.yaku.length);
+    assert.ok(!s.yaku.includes('fire3'));
+    if (s.yaku.length >= 3) assert.ok(s.log.some((l) => l.text.startsWith('役札3種')));
+  }
 });

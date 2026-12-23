@@ -147,10 +147,10 @@ export const GATES: GateDef[] = [
   { name: '冀州', boss: 'yuanshao', lord: '袁紹', need: 800000, keys: ['chi'], bg: 'gate-guandu', text: '河北四州を従えた名門の大軍' },
   { name: '兗州', boss: 'caocao', lord: '曹操', need: 1.4e6, keys: ['chi', 'ha'], bg: 'gate-sishui', text: '乱世の奸雄が、許昌で待ち構える' },
   { name: '洛陽', boss: 'dongzhuo', lord: '董卓', need: 2.5e6, keys: ['jin', 'ha'], bg: 'gate-luoyang', text: '帝都。ここを制す者が天下に号令する' },
-  { name: '荊州', lord: '劉表', need: 4.5e6, keys: ['chi', 'sui'], bg: 'gate-chibi', text: '天下の要衝。名士が集う豊かな地' },
-  { name: '涼州', boss: 'machao', lord: '馬超', need: 8e6, keys: ['ki'], bg: 'gate-bandit', text: '西涼の鉄騎が砂塵を巻き上げる' },
-  { name: '揚州', boss: 'sunquan', lord: '孫権', need: 1.4e7, keys: ['sui'], bg: 'gate-chibi', text: '長江の天険。江東の水軍が待つ' },
-  { name: '益州', boss: 'liubei', lord: '劉備', need: 2.2e7, keys: ['chi', 'jin'], bg: 'gate-shenzhou', text: '蜀の桟道。天険と人の和に守られた国' },
-  { name: '天下最終決戦', lord: '宿敵', need: 3.5e7, keys: [], bg: 'result-high', text: '玉座はひとつ。最後に立つ者は――' },
+  { name: '荊州', lord: '劉表', need: 5.2e6, keys: ['chi', 'sui'], bg: 'gate-chibi', text: '天下の要衝。名士が集う豊かな地' },
+  { name: '涼州', boss: 'machao', lord: '馬超', need: 9.5e6, keys: ['ki'], bg: 'gate-bandit', text: '西涼の鉄騎が砂塵を巻き上げる' },
+  { name: '揚州', boss: 'sunquan', lord: '孫権', need: 1.7e7, keys: ['sui'], bg: 'gate-chibi', text: '長江の天険。江東の水軍が待つ' },
+  { name: '益州', boss: 'liubei', lord: '劉備', need: 2.7e7, keys: ['chi', 'jin'], bg: 'gate-shenzhou', text: '蜀の桟道。天険と人の和に守られた国' },
+  { name: '天下最終決戦', lord: '宿敵', need: 4.3e7, keys: [], bg: 'result-high', text: '玉座はひとつ。最後に立つ者は――' },
 ];
 export const LUOYANG = 7;

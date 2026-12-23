@@ -37,6 +37,10 @@ export const YEARS = 10;
 export const MAX_INTERRUPTS = 3;
 export const MIN_INTERRUPTS = 2;
 
+/** 役札：揃えられる3つ揃い（凶は除く）と、集めた種類の数で入る天運ボーナス（兵力×） */
+export const YAKU_ROLES: Role[] = ['troop3', 'ribbon3', 'horse3', 'sword3', 'peach3', 'fan3', 'jade3'];
+export const YAKU_BONUS: Record<number, number> = { 3: 1.1, 4: 1.2, 5: 1.5 };
+
 export function newGame(origin: OriginId, seed: number): GameState {
   const o = ORIGIN_BY_ID[origin];
   const s: GameState = {
@@ -57,6 +61,7 @@ export function newGame(origin: OriginId, seed: number): GameState {
     flags: [],
     forks: [],
     hypeFloor: 0,
+    yaku: [],
     pending: null,
     done: false,
   };
@@ -137,8 +142,8 @@ function pickEvent(role: Role, s: GameState, rng: Rng): SlotEvent {
 }
 
 /** スロットで登用する武将（超大物は2択でしか出ない）。聖王モードはSR以上が出やすい */
-function pickRecruit(s: GameState, rng: Rng, minor: boolean): string | undefined {
-  const pool = GENERALS.filter((g) => !g.legend && !has(s, g.id) && (!minor || g.rarity === 'N' || g.rarity === 'R'));
+function pickRecruit(s: GameState, rng: Rng, minor: boolean, except?: string): string | undefined {
+  const pool = GENERALS.filter((g) => !g.legend && !has(s, g.id) && g.id !== except && (!minor || g.rarity === 'N' || g.rarity === 'R'));
   if (!pool.length) return undefined;
   return pickWeighted(pool, (g) => RARITY_WEIGHT[g.rarity] * (s.mode === 'holy' && (g.rarity === 'SR' || g.rarity === 'SSR') ? 2 : 1) * (bondsWith(s, g.id) ? BOND_PULL : 1), rng).id;
 }
@@ -148,6 +153,38 @@ export const BOND_PULL = 4;
 export function bondsWith(s: GameState, gid: string): boolean {
   const ids = new Set(s.retainers.map((r) => r.id));
   return SYNERGIES.some((x) => x.members.includes(gid) && x.members.some((m) => m !== gid && ids.has(m)));
+}
+
+/** 名将登用の結果を反映（配下がいっぱいで新顔の方が弱ければ兵に変える） */
+function applyRecruit(d: GameState, gid: string, out: { recruited?: string; converted?: string; replaced?: string }) {
+  const g = GENERAL_BY_ID[gid];
+  const { joined, replaced } = recruit(d, gid, INITIAL_LOYALTY[g.temper], false);
+  if (joined) {
+    out.recruited = gid;
+    out.replaced = replaced;
+    log(d, `${g.name}を登用${replaced ? `（${gname(replaced)}と交代）` : ''}`, g.rarity === 'SSR' ? 7 : g.rarity === 'SR' ? 5 : 3, 'recruit');
+  } else {
+    out.converted = gid;
+    mulTroops(d, 1.15);
+  }
+}
+
+/** 名将登用の2人のうち、配下がいっぱいのとき誰と交代するか（加われないなら 'troops'） */
+export function offerEffect(s: GameState, gid: string): { replaces?: string; toTroops: boolean } {
+  if (s.retainers.length < MAX_RETAINERS) return { toTroops: false };
+  const w = [...s.retainers].sort((a, b) => GENERAL_BY_ID[a.id].bonus - GENERAL_BY_ID[b.id].bonus || a.loyalty - b.loyalty)[0];
+  if (GENERAL_BY_ID[w.id].bonus >= GENERAL_BY_ID[gid].bonus) return { toTroops: true };
+  return { replaces: w.id, toTroops: false };
+}
+
+/** 名将登用：2人から1人を選ぶ */
+export function pickOffer(state: GameState, gid: string): { state: GameState; recruited?: string; converted?: string; replaced?: string } {
+  if (!state.offer?.includes(gid)) throw new Error('登用の候補ではない');
+  const d = cloneState(state);
+  d.offer = undefined;
+  const out: { recruited?: string; converted?: string; replaced?: string } = {};
+  applyRecruit(d, gid, out);
+  return { state: d, ...out };
 }
 
 const INITIAL_LOYALTY: Record<string, number> = { 忠義: 85, 普通: 72, 野心: 62, 危険: 55 };
@@ -221,17 +258,16 @@ export function spin(state: GameState, rng: Rng): { state: GameState; outcome: S
         pendingChoice = { id: 'legend', gid: pool[Math.floor(rng() * pool.length)] };
         break;
       }
-      const gid = pickRecruit(d, rng, false);
-      if (!gid) break;
-      const g = GENERAL_BY_ID[gid];
-      const { joined, replaced } = recruit(d, gid, INITIAL_LOYALTY[g.temper], false);
-      if (joined) {
-        out.recruited = gid;
-        log(d, `${g.name}を登用${replaced ? `（${gname(replaced)}と交代）` : ''}`, g.rarity === 'SSR' ? 7 : g.rarity === 'SR' ? 5 : 3, 'recruit');
-      } else {
-        out.converted = gid;
-        mulTroops(d, 1.15);
+      // 名将登用は2人から選ぶ（pickOffer）。1人しか残っていなければそのまま
+      const a = pickRecruit(d, rng, false);
+      if (!a) break;
+      const b = pickRecruit(d, rng, false, a);
+      if (b) {
+        d.offer = [a, b];
+        out.offer = [a, b];
+        break;
       }
+      applyRecruit(d, a, out);
       break;
     }
     case 'sword2':
@@ -283,6 +319,18 @@ export function spin(state: GameState, rng: Rng): { state: GameState; outcome: S
     log(d, `${ev.title}（伏線）`, 3, 'karma');
   }
   if (role === 'troop3' || role === 'sword3' || role === 'peach3') log(d, ev.title, 3);
+
+  // 役札：初めての3つ揃いを集める。3種・5種で天運ボーナス
+  if (YAKU_ROLES.includes(role) && !d.yaku.includes(role)) {
+    d.yaku.push(role);
+    out.newYaku = role;
+    const m = YAKU_BONUS[d.yaku.length];
+    if (m) {
+      mulTroops(d, m);
+      out.yakuBonus = { count: d.yaku.length, mult: m };
+      log(d, `役札${d.yaku.length}種：天運ボーナス 兵力×${m}`, 5, 'jackpot');
+    }
+  }
 
   // 覚醒モード・配下の毎年の効果
   if (d.mode === 'demon') mulTroops(d, 1.25);

@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { FastForward } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { artUrl } from '../data/art';
 import { GENERAL_BY_ID } from '../data/generals';
 import { GATES } from '../data/world';
@@ -54,10 +54,28 @@ const OUTCOME_LABEL: Record<MarchStep['outcome'], { t: string; c: string }> = {
 export function MarchView({ result, speed, onDone }: { result: MarchResult; speed: number; onDone: () => void }) {
   const [idx, setIdx] = useState(-1);
   const [phase, setPhase] = useState<'enter' | 'roll' | 'outcome'>('enter');
-  const [skip, setSkip] = useState(false);
   const step = idx >= 0 ? result.steps[idx] : null;
   const finished = idx >= result.steps.length;
-  const sp = skip ? 0.15 : speed;
+  const sp = speed;
+  const ended = useRef(false);
+  const end = () => {
+    if (ended.current) return;
+    ended.current = true;
+    onDone();
+  };
+  /** タップで1拍すすめる（入場 → 判定 → 結果 → 次の州） */
+  const advance = () => {
+    if (idx === -1) setIdx(0);
+    else if (finished) end();
+    else if (step) {
+      if (phase === 'enter') setPhase(step.rate !== undefined ? 'roll' : 'outcome');
+      else if (phase === 'roll') setPhase('outcome');
+      else {
+        setPhase('enter');
+        setIdx(step.outcome === 'lose' ? result.steps.length : idx + 1);
+      }
+    }
+  };
 
   // 進行：開幕 → 各州（入場 → [判定] → 結果）→ 終幕
   useEffect(() => {
@@ -65,11 +83,11 @@ export function MarchView({ result, speed, onDone }: { result: MarchResult; spee
     const at = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms * sp));
     if (idx === -1) {
       se.gong();
-      at(1100, () => setIdx(0));
+      at(900, () => setIdx(0));
     } else if (finished) {
       if (result.unified) se.jackpot();
       else se.defeat();
-      at(result.unified ? 2600 : 2000, onDone);
+      at(result.unified ? 2600 : 2000, end);
     } else if (step) {
       if (phase === 'enter') {
         if (step.betrayer) se.siren();
@@ -100,7 +118,13 @@ export function MarchView({ result, speed, onDone }: { result: MarchResult; spee
   const label = step ? OUTCOME_LABEL[step.outcome] : null;
 
   return (
-    <motion.div className="fixed inset-0 z-40 isolate mx-auto flex max-w-md flex-col overflow-hidden bg-[#0c0606]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} data-testid="march">
+    <motion.div
+      className="fixed inset-0 z-40 isolate mx-auto flex max-w-md flex-col overflow-hidden bg-[#0c0606]"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      onClick={advance}
+      data-testid="march"
+    >
       <AnimatePresence>
         <motion.img key={bg ?? 'none'} src={bg ?? ''} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover" initial={{ opacity: 0, scale: 1.08 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }} />
       </AnimatePresence>
@@ -208,14 +232,24 @@ export function MarchView({ result, speed, onDone }: { result: MarchResult; spee
         )}
       </div>
 
-      {!finished && (
-        <div className="flex justify-end px-3 pb-[max(14px,env(safe-area-inset-bottom))]">
-          <button type="button" onClick={() => setSkip(true)} className="flex items-center gap-1 rounded-lg border border-yellow-800 bg-black/60 px-3 py-1.5 text-[12px] font-bold" data-testid="march-skip">
+      <div className="flex items-center justify-between px-3 pb-[max(14px,env(safe-area-inset-bottom))]">
+        <span className="text-[11px] font-bold text-paper/50">{finished ? 'タップで結果へ' : 'タップで次へ'}</span>
+        {!finished && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setPhase('enter');
+              setIdx(result.steps.length);
+            }}
+            className="flex items-center gap-1 rounded-lg border border-yellow-800 bg-black/60 px-3 py-1.5 text-[12px] font-bold"
+            data-testid="march-skip"
+          >
             <FastForward size={14} />
-            早送り
+            結果まで飛ばす
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </motion.div>
   );
 }
