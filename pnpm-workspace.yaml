@@ -1,0 +1,19 @@
+# サプライチェーン攻撃対策
+# 公開から3日（4320分）以上経過したバージョンのみインストールする。
+minimumReleaseAge: 4320
+minimumReleaseAgeExclude:
+  - '@types/react@19.3.4'
+  - framer-motion@15.0.3
+  - lucide-react@1.92.0
+  - motion-dom@15.0.3
+  - vite@8.4.4
+
+# 依存パッケージの install スクリプトは、ここで許可したものだけ実行する。
+allowBuilds:
+  # esbuild（tsx が利用）: postinstall はバイナリの検証のみ
+  esbuild: false
+  # protobufjs（@google/genai 経由）: postinstall は CLI 用の依存チェックのみ
+  protobufjs: false
+  # workerd / sharp（wrangler が利用）: Pages への公開では使わない
+  workerd: false
+  sharp: false

@@ -1,7 +1,8 @@
 # 三国志・乱世下剋上スロット 〜無名から皇帝への十年〜
 
-スマホ縦画面向けのブラウザゲーム。1タップで1年、10年で無名から皇帝を目指す三国志スロット。
-スロットで兵・官職・名将を集め、謀反・超大物・時代の分岐・伏線回収の「2択」をくぐり抜け、10年目の禅譲／天下決戦に挑む。
+スマホ縦画面向けのブラウザゲーム。1タップで1年、10年で無名から成り上がる三国志スロット。
+第一幕はスロットで兵・官職・名将を集め、謀反・超大物・時代の分岐・伏線回収の「2択」をくぐり抜ける。
+第二幕・天下統一戦では、鍛えた軍が13州を自動で攻め上がる。何州まで行けるか。13州すべてを制すれば皇帝。
 
 Vite + React + TypeScript + Tailwind CSS + Framer Motion。完全静的（サーバー・DB なし）で、Cloudflare Pages に公開する（GitHub Actions から直接アップロード）。
 
@@ -24,9 +25,9 @@ bash scripts/setup/bootstrap.sh   # 公開・CI・AI ワークフローの初期
 ## 構成
 
 - `src/data/`：武将30名と因縁ペア（`generals.ts`）、図柄・役・予告・時代の出来事（`slotEvents.ts`）、2択と伏線回収（`choices.ts`）、エンディング（`endings.ts`）、官職・出身・時代（`world.ts`）
-- `src/utils/`：進行（`engine.ts`）、状態の部品（`state.ts`）、覇業値（`score.ts`）、最終決戦（`final.ts`）、AUTO（`ai.ts`）、効果音（`sound.ts`）、保存（`storage.ts`）、計測（`track.ts`）
+- `src/utils/`：進行（`engine.ts`）、状態の部品（`state.ts`）、覇業値（`score.ts`）、天下統一戦（`march.ts`）、AUTO（`ai.ts`）、効果音（`sound.ts`）、保存（`storage.ts`）、計測（`track.ts`）
 - `src/screens/`：タイトル・出身選択・ゲーム・結果・図鑑・遊び方
-- `src/components/`：スロット筐体、HUD（年・官職・覇業値・天秤・配下）、2択カットインと判定ルーレット、肖像、カットイン
+- `src/components/`：スロット筐体、HUD（年・官職・覇業値・天秤・配下・進軍予想）、2択カットインと判定ルーレット、天下統一戦（`MarchView`）、肖像、カットイン
 - `scripts/`：シミュレーション、OGP、イラスト生成（`art/`）、初期設定（`setup/`）、Issue に AI が答えるスクリプト
 - `public/art/`：イラスト（WebP・メタデータなし）
 

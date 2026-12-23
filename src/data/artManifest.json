@@ -1,0 +1,72 @@
+{
+  "card": [
+    "caocao",
+    "daqiao",
+    "dianwei",
+    "diaochan",
+    "dongzhuo",
+    "ganning",
+    "guanyu",
+    "guojia",
+    "huangzhong",
+    "huaxiong",
+    "jiaxu",
+    "liubei",
+    "luxun",
+    "lvbu",
+    "machao",
+    "pangtong",
+    "simayi",
+    "sunce",
+    "sunquan",
+    "taishici",
+    "weiyan",
+    "xiahoudun",
+    "xiaoqiao",
+    "yuanshao",
+    "zhangfei",
+    "zhangjiao",
+    "zhangliao",
+    "zhaoyun",
+    "zhouyu",
+    "zhugeliang"
+  ],
+  "symbol": [
+    "fan",
+    "fire",
+    "horse",
+    "peach",
+    "ribbon",
+    "seal",
+    "sword",
+    "troop"
+  ],
+  "bg": [
+    "gate-bandit",
+    "gate-chibi",
+    "gate-guandu",
+    "gate-hulao",
+    "gate-luoyang",
+    "gate-remnant",
+    "gate-shenzhou",
+    "gate-sishui",
+    "gate-yellow",
+    "result-high",
+    "result-low",
+    "result-mid",
+    "title-main"
+  ],
+  "origin": [
+    "origin-governor",
+    "origin-warrior",
+    "origin-yellow"
+  ],
+  "event": [
+    "coup",
+    "demon",
+    "final",
+    "holy",
+    "karma",
+    "rebel"
+  ]
+}

@@ -1,0 +1,258 @@
+name: Issue to PR by Gemini Agent
+
+on:
+  issues:
+    # Issue作成時に最初からラベルを付けた場合も labeled イベントが1回だけ発火するため、
+    # opened と併用せず labeled のみにすることで二重起動を防止する
+    types: [labeled]
+
+concurrency:
+  group: ai-dev-issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  ai-implement:
+    # 今回付与されたラベルが 'ai-dev' の時だけ起動（別ラベル追加時の誤爆・二重起動を防止）
+    if: github.event.label.name == 'ai-dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      id-token: write # GCP への Workload Identity 連携（Vertex AI。API キーを使わない）
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # GITHUB_TOKEN を .git/config に残さない（AI が git push できないようにする。PR 作成は後段の Action が token を直接使う）
+          persist-credentials: false
+
+      - name: Setup pnpm (version from package.json packageManager)
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.node-version'
+          cache: 'pnpm'
+
+      - name: Install project dependencies
+        run: pnpm install --frozen-lockfile
+
+      # gemini-cli は版を固定し、install スクリプトを実行せずにリポジトリ外へ入れる
+      # （毎回最新を取得すると、乗っ取られた版をそのまま実行してしまうため）。
+      # 更新するときは、公開から3日以上経った版を選んでここを書き換える
+      - name: Install Gemini CLI (pinned)
+        env:
+          GEMINI_CLI_VERSION: 0.72.0
+        run: |
+          npm install --prefix "$RUNNER_TEMP/gemini-cli" --no-save --ignore-scripts --no-audit --no-fund \
+            "@google/gemini-cli@${GEMINI_CLI_VERSION}"
+          echo "$RUNNER_TEMP/gemini-cli/node_modules/.bin" >> "$GITHUB_PATH"
+
+      # Gemini は Vertex AI 経由で呼ぶ（AI Studio の API キーは使わない）。
+      # サービスアカウントには Vertex AI ユーザー（roles/aiplatform.user）だけを付けること
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - name: Run Gemini CLI in Headless Mode
+        env:
+          GOOGLE_GENAI_USE_VERTEXAI: 'true'
+          GOOGLE_CLOUD_PROJECT: ${{ vars.GCP_PROJECT_ID }}
+          GOOGLE_CLOUD_LOCATION: global
+          GEMINI_CLI_TRUST_WORKSPACE: 'true'
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          PROMPT=$(cat <<EOF
+          あなたは優秀な TypeScript / React のゲームエンジニアです。
+          このリポジトリは、スマホ縦画面向けのブラウザゲーム『三国志・乱世下剋上スロット 〜無名から皇帝への十年〜』（Vite + React + TypeScript + Tailwind CSS + framer-motion。完全静的）です。
+          以下のGitHub Issueの要件をこのリポジトリに実装してください。
+
+          【Issueタイトル】
+          ${ISSUE_TITLE}
+
+          【要件詳細】
+          ${ISSUE_BODY}
+
+          【作業ルール】
+          1. まず README.md と docs/01_current_design.md を読み、既存の設計・コードスタイルに厳密に従うこと。
+             ゲームの計算は src/utils/（engine・state・score・final・ai）、データは src/data/（generals・slotEvents・choices・endings・world）、画面は src/screens/、部品は src/components/ にある。
+          2. コードを変更した場合は、必ず 'pnpm run lint'・'pnpm run typecheck'・'pnpm test'・'pnpm run build' を実行してすべて通ることを確認し、エラーや警告が出たら自分で修正すること（1つでも失敗すると PR は作られない）。
+          3. 武将（src/data/generals.ts）・スロットの出来事（src/data/slotEvents.ts）・2択（src/data/choices.ts）・エンディング（src/data/endings.ts）のデータを減らしたり壊したりしないこと。
+             ゲームバランスの数値（抽選の重み・倍率・成功率・忠誠の下がり方など）は、Issue で頼まれたときだけ変えること。変えたら 'pnpm sim' の結果も docs/01_current_design.md に書くこと。変えたら docs/01_current_design.md に追記すること。
+          3-1. 次のファイルは変更しないこと（変更しても自動で破棄される）: .github/ 配下、package.json、pnpm-lock.yaml、pnpm-workspace.yaml、.node-version、.oxlintrc.json、tsconfig.json、tsconfig.node.json、vite.config.ts、public/_headers、public/ogp.png、public/art/、src/data/artManifest.json、scripts/setup/、docs/00_original_spec.md。必要な場合は '.ai-pr-summary.md' の「できなかったこと・要確認事項」に書くこと。
+          3-2. パッケージマネージャーは pnpm を使うこと（npm / yarn は使わない。package-lock.json を作らない）。依存パッケージの追加・削除が必要な場合は、実施せずに '.ai-pr-summary.md' の「できなかったこと・要確認事項」に書くこと。
+          3-3. 個人名・メールアドレス・他サイトのドメインなど、作者を特定できる文字列をコード・コメント・データに入れないこと。console.log は残さないこと。
+          4. 作業の最後に必ずリポジトリ直下に '.ai-pr-summary.md' を作成し、以下の構成（日本語Markdown）で簡潔にまとめること（後続ステップでPR本文へ取り込み自動削除するため、コミットや削除は不要）。
+             - '## 修正内容': 変更した内容と主な対象ファイルを箇条書きで端的に（3〜5行目安）。コード変更がない場合はその旨を記載。
+             - '## Issueからの変更点・判断メモ': Issueの指示とは異なる実装・設計判断・代替案を採った場合のみ、理由とあわせて記載（該当なければ見出しごと省略）。
+             - '## 質問への回答': Issue内に質問や相談・確認事項が含まれていた場合のみ回答を記載（該当なければ見出しごと省略）。
+             - '## できなかったこと・要確認事項': 実装できなかった点、技術的制約、手動設定や確認が必要な点がある場合のみ記載（該当なければ見出しごと省略）。
+          5. 質問のみのIssueや、要件が曖昧・制約により安全に実装できないと判断した場合は、無理にコードを変更せず '.ai-pr-summary.md' に回答や理由を書いて終了してよい。
+          EOF
+          )
+          gemini -y -p "$PROMPT"
+
+      - name: Collect AI summary
+        env:
+          BASE_SHA: ${{ github.sha }}
+        run: |
+          # GCP 認証の一時ファイル（作業ツリーに置かれる）を PR に含めない
+          rm -f gha-creds-*.json
+          # AI が自分でコミットしていても、変更を作業ツリーに戻して以降の検査対象にする
+          if [ "$(git rev-parse HEAD)" != "$BASE_SHA" ]; then
+            echo "::warning::AI がコミットしていたため、作業ツリーに戻します"
+            git reset -q --mixed "$BASE_SHA"
+          fi
+          # AIが出力した一時サマリーをリポジトリ外へ退避（PRにコミットさせない）
+          if [ -s .ai-pr-summary.md ]; then
+            mv .ai-pr-summary.md "$RUNNER_TEMP/ai-summary.md"
+          else
+            rm -f .ai-pr-summary.md
+          fi
+
+      # ガード1: AI に触らせないファイルへの変更を破棄する（IDE で行う範囲）
+      - name: Guard - discard changes to protected files
+        run: |
+          PROTECTED=(.github package.json pnpm-lock.yaml pnpm-workspace.yaml package-lock.json .node-version .oxlintrc.json tsconfig.json tsconfig.node.json vite.config.ts playwright.config.ts public/_headers public/ogp.png public/art src/data/artManifest.json scripts/setup docs/00_original_spec.md)
+          : > "$RUNNER_TEMP/discarded.txt"
+          for p in "${PROTECTED[@]}"; do
+            if [ -n "$(git status --porcelain --untracked-files=all -- "$p")" ]; then
+              echo "::warning::${p} への変更を破棄しました"
+              echo "- \`${p}\`" >> "$RUNNER_TEMP/discarded.txt"
+              git checkout HEAD -- "$p" 2>/dev/null || true
+              git clean -fdq -- "$p"
+            fi
+          done
+
+      # ガード2: 武将・出来事・2択・エンディングのデータが減っていたら止める（データの破損・大量削除の防止）
+      - name: Guard - data must not shrink
+        run: |
+          node --input-type=module -e '
+            import { execSync } from "node:child_process";
+            import fs from "node:fs";
+            for (const [file, re, label] of [
+              ["src/data/generals.ts", /\{ id: \x27[a-z]+\x27, name: /g, "武将"],
+              ["src/data/slotEvents.ts", /\{ id: \x27[a-z0-9_]+\x27, roles: /g, "スロットの出来事"],
+              ["src/data/choices.ts", /^  [a-z_]+: \{\n    id: /gm, "2択"],
+              ["src/data/endings.ts", /\{ id: \x27[a-z]+\x27, name: /g, "エンディング"],
+            ]) {
+              const count = (t) => (t.match(re) ?? []).length;
+              const before = count(execSync(`git show HEAD:${file}`, { encoding: "utf8" }));
+              const after = count(fs.readFileSync(file, "utf8"));
+              console.log(`${label}（${file}）: ${before} -> ${after}`);
+              if (after < before) {
+                console.error(`::error::${label}の数が ${before} → ${after} に減っています`);
+                process.exit(1);
+              }
+            }
+          '
+
+      # ガード3: lint・型・テスト・ビルドがすべて通らなければ PR を作らない
+      - name: Verify (lint, typecheck, test, build)
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "コードの変更なし。検証をスキップ"
+            exit 0
+          fi
+          pnpm run lint
+          pnpm run typecheck
+          pnpm test
+          pnpm run build
+          # ビルド結果は PR に含めない
+          rm -rf dist
+
+      - name: Prepare PR Body
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          # PR本文を生成（RUNNER_TEMP 配下に置くためコミット対象外）
+          {
+            echo "Closes #${ISSUE_NUMBER}"
+            echo ""
+            if [ -s "$RUNNER_TEMP/ai-summary.md" ]; then
+              cat "$RUNNER_TEMP/ai-summary.md"
+            else
+              echo "## 修正内容"
+              echo "GitHub Issue の指示に基づき、Gemini Agent が実装を行いました。"
+              echo ""
+              echo '```text'
+              git status --short
+              echo '```'
+            fi
+            if [ -s "$RUNNER_TEMP/discarded.txt" ]; then
+              echo ""
+              echo "## 破棄した変更"
+              echo "AI が変更してはいけないファイルへの差分は自動で破棄しました。必要なら IDE で対応してください。"
+              cat "$RUNNER_TEMP/discarded.txt"
+            fi
+            echo ""
+            echo "---"
+            echo "> 🤖 Gemini Agent により実装し、\`pnpm run lint\` / \`typecheck\` / \`test\` / \`build\` の通過を確認済みです。差分を確認して問題なければマージしてください。"
+          } > "$RUNNER_TEMP/pr-body.md"
+
+      - name: Create Pull Request
+        id: cpr
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "feat: resolve #${{ github.event.issue.number }} via Gemini Agent"
+          branch: "ai-dev/issue-${{ github.event.issue.number }}"
+          delete-branch: true
+          title: "🤖 [AI実装] ${{ github.event.issue.title }} (#${{ github.event.issue.number }})"
+          body-path: ${{ runner.temp }}/pr-body.md
+
+      - name: Comment on Issue
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PR_NUMBER: ${{ steps.cpr.outputs.pull-request-number }}
+          PR_URL: ${{ steps.cpr.outputs.pull-request-url }}
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const summaryPath = path.join(process.env.RUNNER_TEMP, 'ai-summary.md');
+            const summary = fs.existsSync(summaryPath)
+              ? fs.readFileSync(summaryPath, 'utf8').trim()
+              : '';
+
+            const prNumber = process.env.PR_NUMBER;
+            const prUrl = process.env.PR_URL;
+
+            let body = '';
+            if (prNumber) {
+              body = `🤖 AIエージェントによる実装が完了し、Pull Requestを作成しました！\n\n- **PR:** ${prUrl}`;
+              if (summary) {
+                body += `\n\n---\n\n${summary}`;
+              }
+            } else if (summary) {
+              body = `🤖 AIエージェントからの報告です（コード変更・PR作成は行われませんでした）。\n\n${summary}`;
+            } else {
+              return;
+            }
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body,
+            });
+
+      # 検証で失敗した場合は PR を作らず、Issue に失敗を知らせる
+      - name: Comment on failure
+        if: failure()
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: `⚠️ AI の実装が検証（データ件数・lint・型・テスト・ビルドのいずれか）を通らなかったため、PR は作成しませんでした。\n\n- 実行ログ: ${runUrl}\n\nIssue の内容を見直して、\`ai-dev\` ラベルを付け直すと再実行されます。`,
+            });
