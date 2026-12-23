@@ -1,0 +1,259 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-title: 'Zen Antique', 'Hiragino Mincho ProN', serif;
+  --font-num: 'Dela Gothic One', 'Hiragino Sans', sans-serif;
+  --font-body: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'Hiragino Sans', sans-serif;
+  --color-ink: #120c08;
+  --color-paper: #f5e9d3;
+  --color-gold: #facc15;
+  --color-wei: #3b82f6;
+  --color-shu: #10b981;
+  --color-wu: #ef4444;
+  --color-qun: #a855f7;
+}
+
+html,
+body {
+  background: #0a0705;
+  color: #f5e9d3;
+  font-family: var(--font-body);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:disabled {
+  cursor: default;
+}
+
+.bg-board {
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(220, 38, 38, 0.28), transparent 60%),
+    radial-gradient(ellipse at 50% 120%, rgba(250, 204, 21, 0.12), transparent 55%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.015) 0 2px, transparent 2px 10px),
+    #120c08;
+}
+
+.text-stroke {
+  -webkit-text-stroke: 1.5px #120c08;
+  paint-order: stroke fill;
+}
+
+.gold-frame {
+  box-shadow:
+    0 0 0 2px #facc15,
+    0 0 14px 2px rgba(250, 204, 21, 0.75);
+}
+
+@keyframes reach-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.9), 0 0 6px 2px rgba(250, 204, 21, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 1), 0 0 22px 6px rgba(250, 204, 21, 0.9);
+  }
+}
+.reach-glow {
+  animation: reach-glow 0.8s ease-in-out infinite;
+}
+
+@keyframes shine {
+  from {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  to {
+    transform: translateX(220%) skewX(-20deg);
+  }
+}
+.shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: shine 2.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes rainbow {
+  0% {
+    filter: hue-rotate(0deg);
+  }
+  100% {
+    filter: hue-rotate(360deg);
+  }
+}
+.rainbow {
+  animation: rainbow 1.6s linear infinite;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+
+/* ── 札のレアリティ枠 ── */
+.frame-N { background: linear-gradient(145deg, #a16207, #57340f 45%, #c08a4a 70%, #57340f); }
+.frame-R { background: linear-gradient(145deg, #f8fafc, #64748b 40%, #e2e8f0 65%, #475569); }
+.frame-SR { background: linear-gradient(145deg, #fef08a, #b45309 40%, #fde047 65%, #92400e); }
+.frame-SSR {
+  background: conic-gradient(from var(--ang, 0deg), #f43f5e, #f59e0b, #fde047, #22c55e, #06b6d4, #8b5cf6, #f43f5e);
+  animation: spin-ang 3s linear infinite;
+}
+@property --ang {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes spin-ang {
+  to { --ang: 360deg; }
+}
+/* SSR のホロ（虹の反射が斜めに流れる） */
+.holo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 20%, rgba(255, 0, 128, 0.22) 35%, rgba(255, 255, 0, 0.22) 45%, rgba(0, 255, 200, 0.22) 55%, rgba(120, 80, 255, 0.22) 65%, transparent 80%);
+  background-size: 250% 250%;
+  mix-blend-mode: color-dodge;
+  animation: holo 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes holo {
+  0%, 100% { background-position: 0% 0%; }
+  50% { background-position: 100% 100%; }
+}
+
+/* ── 玉璽の加護（金枠 ×3）：外側に脈打つ金の光、回る光の縁、金箔 ── */
+.seal-card {
+  background: conic-gradient(from var(--ang, 0deg), #fff7c2, #facc15, #b45309, #fde047, #fffbeb, #ca8a04, #fff7c2);
+  animation: spin-ang 1.6s linear infinite, seal-pulse 1.2s ease-in-out infinite;
+}
+@keyframes seal-pulse {
+  0%, 100% { box-shadow: 0 0 6px 2px rgba(250, 204, 21, 0.7), 0 0 0 0 rgba(250, 204, 21, 0.5); }
+  50% { box-shadow: 0 0 18px 6px rgba(250, 204, 21, 1), 0 0 34px 10px rgba(253, 224, 71, 0.45); }
+}
+.seal-foil {
+  background: radial-gradient(ellipse at 30% 0%, rgba(255, 236, 140, 0.45), transparent 60%), linear-gradient(180deg, rgba(250, 204, 21, 0.18), transparent 40%, rgba(250, 204, 21, 0.25));
+  mix-blend-mode: screen;
+}
+
+/* 札の裏面 */
+.card-back {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(250, 204, 21, 0.35) 0 18%, transparent 19%),
+    repeating-conic-gradient(from 45deg at 50% 50%, rgba(250, 204, 21, 0.12) 0 10deg, transparent 10deg 20deg),
+    repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.25) 0 4px, transparent 4px 8px),
+    linear-gradient(160deg, #7f1d1d, #450a0a);
+}
+.preserve-3d { transform-style: preserve-3d; }
+.backface-hidden { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+
+/* ── スロット筐体 ── */
+.slot-cabinet {
+  background: linear-gradient(180deg, #3b0a0a, #1a0505 60%, #2a0a04);
+  box-shadow: inset 0 0 0 2px #facc15, inset 0 0 0 5px #7c2d12, 0 10px 30px rgba(0, 0, 0, 0.6);
+}
+.reel-window {
+  background: linear-gradient(180deg, #d6cbb4, #fffaf0 30%, #fffaf0 70%, #d6cbb4);
+  box-shadow: inset 0 6px 10px rgba(0, 0, 0, 0.45), inset 0 -6px 10px rgba(0, 0, 0, 0.45);
+}
+@keyframes reel-blur {
+  from { transform: translateY(-50%); }
+  to { transform: translateY(0%); }
+}
+.reel-spin { animation: reel-blur 0.18s linear infinite; filter: blur(1.5px); }
+@keyframes lamp {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+.lamp-blink { animation: lamp 0.35s ease-in-out infinite; }
+@keyframes reach-bg {
+  0%, 100% { background-color: rgba(239, 68, 68, 0.15); }
+  50% { background-color: rgba(239, 68, 68, 0.45); }
+}
+.reach-flash { animation: reach-bg 0.5s ease-in-out infinite; }
+
+/* 背景画像の上に暗いベールを重ねる */
+.veil { background: linear-gradient(180deg, rgba(10, 7, 5, 0.55), rgba(10, 7, 5, 0.82) 45%, rgba(10, 7, 5, 0.95)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .reach-glow,
+  .shine::after,
+  .rainbow,
+  .frame-SSR,
+  .seal-card,
+  .holo::after,
+  .reel-spin,
+  .lamp-blink,
+  .reach-flash {
+    animation: none;
+  }
+}
+
+/* ── 乱世下剋上スロット ── */
+.font-title { font-family: var(--font-title); }
+.font-num { font-family: var(--font-num); }
+
+/* 覚醒モードの画面効果 */
+.mode-demon {
+  background:
+    radial-gradient(ellipse at 50% 110%, rgba(220, 38, 38, 0.55), transparent 60%),
+    radial-gradient(ellipse at 50% -10%, rgba(0, 0, 0, 0.9), transparent 70%);
+  animation: demon-pulse 2.4s ease-in-out infinite;
+}
+@keyframes demon-pulse {
+  0%, 100% { opacity: 0.75; }
+  50% { opacity: 1; }
+}
+.mode-holy {
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(250, 204, 21, 0.45), transparent 65%),
+    repeating-conic-gradient(from 0deg at 50% -20%, rgba(255, 236, 160, 0.10) 0deg 4deg, transparent 4deg 12deg);
+  animation: holy-pulse 3s ease-in-out infinite;
+}
+@keyframes holy-pulse {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+
+/* 忠誠の赤（謀反寸前）は点滅 */
+@keyframes loyal-red {
+  0%, 100% { box-shadow: 0 0 0 2px #ef4444, 0 0 4px 1px rgba(239, 68, 68, 0.5); }
+  50% { box-shadow: 0 0 0 3px #fca5a5, 0 0 14px 4px rgba(239, 68, 68, 0.95); }
+}
+.loyal-red { animation: loyal-red 0.9s ease-in-out infinite; }
+
+/* 予告の枠 */
+.hype-1 { box-shadow: inset 0 0 0 3px #38bdf8, 0 0 18px 4px rgba(56, 189, 248, 0.7); }
+.hype-2 { box-shadow: inset 0 0 0 3px #ef4444, 0 0 26px 8px rgba(239, 68, 68, 0.85); animation: reach-bg 0.5s ease-in-out infinite; }
+.hype-3 { box-shadow: inset 0 0 0 4px #fde047, 0 0 34px 12px rgba(250, 204, 21, 0.9); }
+
+/* 判定ルーレット */
+.roulette-track {
+  background: linear-gradient(90deg, #14532d, #16a34a);
+}
+
+/* 結果カードの和紙 */
+.washi {
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(250, 204, 21, 0.18), transparent 50%),
+    radial-gradient(ellipse at 100% 100%, rgba(220, 38, 38, 0.25), transparent 55%),
+    linear-gradient(160deg, #2a1410, #120a08 60%, #1c0f0a);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-demon, .mode-holy, .loyal-red, .hype-2 { animation: none; }
+}
+
+/* 激アツ・超激アツの画面ふち */
+.hype-vignette-2 { box-shadow: inset 0 0 90px 30px rgba(239, 68, 68, 0.75); animation: lamp 0.5s ease-in-out infinite; }
+.hype-vignette-3 { box-shadow: inset 0 0 110px 40px rgba(250, 204, 21, 0.85); }

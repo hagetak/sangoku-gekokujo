@@ -1,0 +1,43 @@
+{
+  "name": "sangoku-gekokujo",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "packageManager": "pnpm@12.18.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p . && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p . && tsc -p tsconfig.node.json",
+    "lint": "oxlint --deny-warnings",
+    "test": "tsx --test 'tests/**/*.test.ts' 'scripts/**/*.test.ts'",
+    "test:e2e": "playwright test",
+    "test:all": "pnpm test && pnpm run build && pnpm run test:e2e",
+    "sim": "tsx scripts/simulate.ts",
+    "ogp": "tsx scripts/make-ogp.ts",
+    "art": "tsx scripts/art/generate.ts"
+  },
+  "dependencies": {
+    "framer-motion": "^15.0.3",
+    "lucide-react": "^1.92.0",
+    "modern-screenshot": "4.7.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@google/genai": "^3.9.0",
+    "@playwright/test": "1.66.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.97.0",
+    "sharp": "0.35.6",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "wrangler": "4.173.1"
+  }
+}

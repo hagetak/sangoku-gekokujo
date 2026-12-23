@@ -1,0 +1,41 @@
+# 依存の更新を監視する。
+# - GitHub Actions：ワークフローの Action はコミット SHA で固定しているため、新しい版が出ても自動では上がらない。
+#   Dependabot が SHA とコメントの版をまとめて書き換えた PR を作る
+# - npm（pnpm）：週1回、まとめて1つの PR にする
+# どちらも公開から7日経った版だけを提案する（乗っ取られた版を掴まないため。pnpm 側の minimumReleaseAge は3日）。
+# Dependabot の PR では Secrets が使えないため、プレビューの公開はスキップされる（lint・型・テスト・ビルドは実行される）。
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: ci
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      # 小さな更新はまとめて1つの PR に
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # TypeScript の大きな版は lint・ビルド周りの対応が要るので、IDE で確認して上げる
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+    commit-message:
+      prefix: deps
