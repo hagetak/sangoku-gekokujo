@@ -55,6 +55,7 @@ jobs:
           VITE_SITE_URL: ${{ vars.VITE_SITE_URL }}
           VITE_CF_BEACON_TOKEN: ${{ vars.VITE_CF_BEACON_TOKEN }}
           VITE_GA_ID: ${{ vars.VITE_GA_ID }}
+          VITE_AMAZON_TAG: ${{ vars.VITE_AMAZON_TAG }}
 
       - name: Deploy (wrangler pages deploy)
         id: deploy

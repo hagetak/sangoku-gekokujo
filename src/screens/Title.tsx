@@ -84,6 +84,9 @@ export function Title({ muted, best, plays, dailyBest, challenge, onStart, onDai
             出陣 {plays}回・最高覇業値 {fmtJP(best)}
           </p>
         )}
+        <button type="button" onClick={onAbout} className="mx-auto block text-[12px] text-paper/75 underline underline-offset-4" data-testid="open-about">
+          三国志をもっと楽しむ（年表・名場面・おすすめ）
+        </button>
       </div>
     </div>
   );

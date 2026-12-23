@@ -4,7 +4,7 @@
  */
 type Gtag = (cmd: 'event', name: string, params?: Record<string, string | number>) => void;
 
-export type TrackEvent = 'play_start' | 'play_complete' | 'share_image' | 'share_x' | 'auto_on' | 'daily_start' | 'challenge_start' | 'about_open' | 'choice';
+export type TrackEvent = 'play_start' | 'play_complete' | 'share_image' | 'share_x' | 'auto_on' | 'daily_start' | 'challenge_start' | 'about_open' | 'promo_click' | 'choice';
 
 export function track(name: TrackEvent, params?: Record<string, string | number>) {
   try {
