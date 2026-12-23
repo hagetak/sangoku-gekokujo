@@ -1,0 +1,16 @@
+node_modules
+dist
+.idea
+.DS_Store
+.env
+.env.local
+.wrangler
+playwright-report
+test-results
+
+# CI が Node の版を読むので、グローバルの .gitignore に除外されていても入れる
+!.node-version
+.setup.env
+.art/
+old
+.vite
