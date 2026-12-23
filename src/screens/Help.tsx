@@ -63,7 +63,7 @@ export function HelpBody() {
         <p>片方を上げると、もう片方が少し下がる。</p>
         <ul className="ml-4 list-disc text-[12px]">
           <li>
-            <b className="text-red-400">野望80以上：魔王・覇道モード</b> 毎年兵力×1.25。覇業値の倍率も上がるが、謀反と災厄が増え、天下統一戦では州の主が連合する（必要戦力×1.4）
+            <b className="text-red-400">野望80以上：魔王・覇道モード</b> 毎年兵力×1.25。覇業値の倍率も上がるが、謀反と災厄が増え、天下統一戦では州の主が連合する（必要戦力×1.5）
           </li>
           <li>
             <b className="text-yellow-300">人望80以上：聖王・王道モード</b> 名将と昇進が出やすく、忠誠が下がりにくい。天下統一戦では主のいない州が戦わずに降り、どの州でも【仁】の鍵
@@ -72,7 +72,22 @@ export function HelpBody() {
       </section>
       <section>
         <h3 className="font-title text-lg text-yellow-300">配下と忠誠</h3>
-        <p>配下は4人まで。忠誠が<span className="text-emerald-400">緑</span>→<span className="text-yellow-300">黄</span>→<span className="text-red-400">赤</span>と下がると謀反の予兆。呂布・董卓・司馬懿などの危険人物は倍率が高いぶん忠誠が下がりやすい。因縁の組（桃園の誓い・赤壁の盟…）がそろうと倍率が大きく上がる。</p>
+        <p>配下は4人まで。呂布・董卓・司馬懿などの危険人物は倍率が高いぶん忠誠が下がりやすい。因縁の組（桃園の誓い・赤壁の盟…）がそろうと倍率が大きく上がる。</p>
+        <ul className="ml-4 list-disc text-[12px]">
+          <li>
+            <b>志</b>：武将は<b className="text-red-300">野望派【覇】</b>・<b className="text-yellow-300">人望派【仁】</b>・中立のどれか。主君（あなた）の道と合えば忠誠が下がりにくく、逆なら下がりやすい（魔王・聖王モード中はもっと）
+          </li>
+          <li>
+            <b>両雄並び立たず</b>：野望派どうしは張り合い、ほかの野望派1人につき忠誠が毎年さらに-4
+          </li>
+          <li>
+            忠誠が<span className="text-yellow-300">黄（60未満）</span>：天下統一戦の劣勢で<b>逃亡</b>することがある
+          </li>
+          <li>
+            忠誠が<span className="text-red-400">赤（30未満）</span>：<b>士気↓</b>で配下倍率の上乗せが半分。謀反の予兆（2択）が来る。0で兵を連れて離反し、宿敵に
+          </li>
+          <li>野心・危険の将は、忠誠40未満のまま天下統一戦に入ると最初の強敵の前で寝返る</li>
+        </ul>
       </section>
       <section>
         <h3 className="font-title text-lg text-yellow-300">2択と伏線</h3>

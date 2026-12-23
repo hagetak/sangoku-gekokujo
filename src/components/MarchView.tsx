@@ -90,9 +90,9 @@ export function MarchView({ result, speed, onDone }: { result: MarchResult; spee
       at(result.unified ? 2600 : 2000, end);
     } else if (step) {
       if (phase === 'enter') {
-        if (step.betrayer) se.siren();
+        if (step.betrayer || step.fled) se.siren();
         else se.drum();
-        const wait = step.betrayer ? 1400 : step.boss ? 650 : 320;
+        const wait = step.betrayer || step.fled ? 1400 : step.boss ? 650 : 320;
         at(wait, () => setPhase(step.rate !== undefined ? 'roll' : 'outcome'));
       } else if (phase === 'outcome') {
         const o = step.outcome;
@@ -160,6 +160,15 @@ export function MarchView({ result, speed, onDone }: { result: MarchResult; spee
                 <div className="text-[13px] font-bold text-red-100">
                   <div className="font-title text-lg text-red-300">寝返り！</div>
                   {gname(step.betrayer)}が敵陣へ走った
+                </div>
+              </motion.div>
+            )}
+            {step.fled && (
+              <motion.div className="mb-2 flex items-center gap-2 rounded-xl border-2 border-orange-400 bg-orange-950/90 p-2" initial={{ scale: 1.3 }} animate={{ scale: 1 }} data-testid="march-fled">
+                <Portrait gid={step.fled} className="h-14 w-11 shrink-0 grayscale" />
+                <div className="text-[13px] font-bold text-orange-100">
+                  <div className="font-title text-lg text-orange-300">逃亡！</div>
+                  劣勢を見て、忠誠の低い{gname(step.fled)}が戦場から逃げた
                 </div>
               </motion.div>
             )}

@@ -20,7 +20,9 @@ import { fmt, fmtJP, fmtMult } from '../utils/format';
 import type { Rng } from '../utils/rng';
 import { activeSynergies } from '../utils/score';
 import { se } from '../utils/sound';
-import { decayOf, gname } from '../utils/state';
+import { DECAY, LOYALTY_RED, decayOf, gname, loyaltyFactors } from '../utils/state';
+
+const AIM_NAME = { 覇: '野望派', 仁: '人望派', 中: '中立' } as const;
 import { KEYS, saveValue } from '../utils/storage';
 import { track } from '../utils/track';
 
@@ -532,8 +534,20 @@ export function Game({ initial, rng, auto, setAuto, fast, setFast, muted, onFini
                   配下倍率 <b className="text-emerald-300">{fmtMult(d.bonus)}</b>・武力 {d.power}
                 </div>
                 <div>
-                  忠誠 <b>{dr.loyalty}</b>（毎年 -{decayOf(s, dr)}）
+                  志 <b className={d.aim === '覇' ? 'text-red-300' : d.aim === '仁' ? 'text-yellow-300' : ''}>{AIM_NAME[d.aim]}</b>
                 </div>
+                <div>
+                  忠誠 <b>{dr.loyalty}</b>（毎年 -{decayOf(s, dr)}）{dr.loyalty < LOYALTY_RED && <span className="text-red-300">　士気↓ 倍率半減</span>}
+                </div>
+                <ul className="text-[11px] text-paper/75">
+                  <li>性格「{d.temper}」 -{DECAY[d.temper]}</li>
+                  {loyaltyFactors(s, dr).map((f) => (
+                    <li key={f.text} className={f.delta > 0 ? 'text-red-300' : 'text-emerald-300'}>
+                      {f.text} {f.delta > 0 ? `-${f.delta}` : `+${-f.delta}`}
+                    </li>
+                  ))}
+                  {s.mode === 'holy' && d.aim !== '覇' && <li className="text-emerald-300">聖王の徳：低下が半分</li>}
+                </ul>
                 <div className="rounded bg-black/40 p-1.5">
                   <b className="text-yellow-300">{d.skillName}</b>：{d.skillText}
                 </div>

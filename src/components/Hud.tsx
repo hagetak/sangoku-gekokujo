@@ -5,7 +5,7 @@ import { RANKS, eraOf } from '../data/world';
 import type { GameState } from '../types';
 import { fmtJP, fmtMult } from '../utils/format';
 import { breakdown } from '../utils/score';
-import { LOYALTY_RED, LOYALTY_YELLOW, MAX_RETAINERS, decayOf } from '../utils/state';
+import { LOYALTY_RED, LOYALTY_YELLOW, MAX_RETAINERS, decayOf, pathOf } from '../utils/state';
 import { AnimatedNumber } from './AnimatedNumber';
 import { Portrait } from './Portrait';
 
@@ -101,6 +101,11 @@ export function BalanceGauge({ s }: { s: GameState }) {
               {s.mode === 'demon' ? '魔王・覇道モード' : '聖王・王道モード'}
             </motion.span>
           )}
+          {s.mode === 'none' && (
+            <motion.span key={`path-${pathOf(s).aim}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-[10.5px] text-paper/60" data-testid="path">
+              {pathOf(s).aim === '覇' ? '覇道寄り：野望派が従う' : pathOf(s).aim === '仁' ? '王道寄り：人望派が慕う' : '中庸：志の不満なし'}
+            </motion.span>
+          )}
         </AnimatePresence>
         <span className={`flex items-center gap-0.5 ${s.mode === 'holy' ? 'text-yellow-300' : 'text-yellow-200/80'}`}>
           人望 {Math.round(s.virtue)}
@@ -140,6 +145,9 @@ export function RetainerBar({ s, onPick }: { s: GameState; onPick?: (gid: string
           );
         const g = GENERAL_BY_ID[r.id];
         const red = r.loyalty < LOYALTY_RED;
+        const decay = decayOf(s, r);
+        const path = pathOf(s).aim;
+        const clash = g.aim !== '中' && path !== '中' && g.aim !== path;
         return (
           <motion.button
             type="button"
@@ -155,7 +163,7 @@ export function RetainerBar({ s, onPick }: { s: GameState; onPick?: (gid: string
             <div className="absolute inset-x-0 bottom-0 rounded-b-lg bg-gradient-to-t from-black/95 to-transparent px-1 pb-0.5 pt-3 text-left">
               <div className="font-title text-[12px] leading-none text-white">{g.name}</div>
               <div className="flex items-center justify-between">
-                <span className="font-num text-[9.5px] text-emerald-300">{fmtMult(g.bonus)}</span>
+                <span className={`font-num text-[9.5px] ${red ? 'text-red-300 line-through' : 'text-emerald-300'}`}>{fmtMult(g.bonus)}</span>
                 <span className="flex items-center gap-0.5 text-[9.5px] font-bold" style={{ color: loyaltyColor(r.loyalty) }}>
                   <span className="inline-block h-2 w-2 rounded-full" style={{ background: loyaltyColor(r.loyalty) }} />
                   {r.loyalty}
@@ -165,7 +173,18 @@ export function RetainerBar({ s, onPick }: { s: GameState; onPick?: (gid: string
             {(g.temper === '危険' || g.temper === '野心') && (
               <span className={`absolute right-0.5 top-0.5 rounded px-1 text-[9px] font-bold ${g.temper === '危険' ? 'bg-red-700 text-white' : 'bg-orange-500 text-white'}`}>{g.temper}</span>
             )}
-            {decayOf(s, r) >= 10 && <span className="absolute left-0.5 top-0.5 rounded bg-black/70 px-1 text-[9px] font-bold text-red-300">▼{decayOf(s, r)}</span>}
+            <span className="absolute left-0.5 top-0.5 flex flex-col items-start gap-0.5">
+              {g.aim !== '中' && (
+                <span
+                  className={`rounded px-1 font-title text-[10px] leading-tight ${g.aim === '覇' ? 'bg-red-800 text-white' : 'bg-yellow-300 text-ink'} ${clash ? 'ring-2 ring-red-400' : ''}`}
+                  title={g.aim === '覇' ? '野望派' : '人望派'}
+                >
+                  {g.aim}
+                </span>
+              )}
+              {decay >= 6 && <span className="rounded bg-black/75 px-1 text-[9px] font-bold text-red-300">▼{decay}</span>}
+            </span>
+            {red && <span className="absolute inset-x-0 top-[38%] text-center font-title text-[11px] text-red-300 text-stroke">士気↓</span>}
           </motion.button>
         );
       })}

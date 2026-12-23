@@ -9,8 +9,8 @@ import { MAX_INTERRUPTS, YEARS, choose, endYear, layout, newGame, pickOffer, rol
 import { forecast, gateNeed, runMarch } from '../src/utils/march';
 import { GATES } from '../src/data/world';
 import { mulberry32 } from '../src/utils/rng';
-import { ambitionMult, breakdown } from '../src/utils/score';
-import { addAmbition, addVirtue, recruit, updateMode } from '../src/utils/state';
+import { ambitionMult, breakdown, retainerMult } from '../src/utils/score';
+import { DECAY, RIVAL_AMBITION, addAmbition, addVirtue, decayOf, recruit, updateMode } from '../src/utils/state';
 
 function play(origin: OriginId, seed: number) {
   const rng = mulberry32(seed);
@@ -214,4 +214,41 @@ test('役札：初めての3つ揃いだけが増え、3種で天運ボーナス
     assert.ok(!s.yaku.includes('fire3'));
     if (s.yaku.length >= 3) assert.ok(s.log.some((l) => l.text.startsWith('役札3種')));
   }
+});
+
+test('志：主君の道と合う者は忠誠が下がりにくく、逆は下がりやすい。野望派どうしは張り合う', () => {
+  const base = newGame('governor', 1);
+  const mk = (ambition: number, virtue: number, ids: string[]) => ({ ...base, ambition, virtue, mode: 'none' as const, retainers: ids.map((id) => ({ id, loyalty: 70, joined: 0 })) });
+  // 覇道寄り：野望派（孫策）は下がりにくく、人望派（孫権）は下がりやすい
+  const hawk = mk(60, 20, ['sunce']);
+  const dove = mk(60, 20, ['sunquan']);
+  assert.ok(decayOf(hawk, hawk.retainers[0]) < DECAY['野心']);
+  assert.ok(decayOf(dove, dove.retainers[0]) > DECAY['普通']);
+  // 王道寄りなら逆
+  const dove2 = mk(20, 60, ['sunquan']);
+  assert.ok(decayOf(dove2, dove2.retainers[0]) < DECAY['普通']);
+  // 両雄並び立たず
+  const two = mk(60, 20, ['sunce', 'machao']);
+  assert.equal(decayOf(two, two.retainers[0]) - decayOf(hawk, hawk.retainers[0]), RIVAL_AMBITION);
+});
+
+test('士気：忠誠が赤の配下は倍率の上乗せが半分', () => {
+  const s = newGame('governor', 1);
+  const full = { ...s, retainers: [{ id: 'lvbu', loyalty: 80, joined: 0 }] };
+  const low = { ...s, retainers: [{ id: 'lvbu', loyalty: 10, joined: 0 }] };
+  assert.equal(retainerMult(full), 2.0);
+  assert.equal(retainerMult(low), 1.5);
+});
+
+test('逃亡：劣勢の州で忠誠の低い配下が逃げることがあり、逃げた者は配下から消える', () => {
+  let fled = 0;
+  for (let i = 0; i < 400; i++) {
+    const s = play('yellow', 9000 + i).s;
+    for (const st of s.march!.steps) {
+      if (!st.fled) continue;
+      fled++;
+      assert.ok(!s.retainers.some((r) => r.id === st.fled));
+    }
+  }
+  assert.ok(fled > 10, `fled ${fled}`);
 });

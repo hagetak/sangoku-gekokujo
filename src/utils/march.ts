@@ -18,9 +18,9 @@ import { clamp, cloneState, gname, has, hasFlag, log, mulTroops, removeRetainer,
 
 export const MOMENTUM = 1.12;
 /** 聖王・王道モードは民が加わり勢いが強い。魔王・覇道モードは州の主（ボス）が連合して必要戦力 ×1.4 */
-export const HOLY_MOMENTUM = 1.28;
-export const DEMON_BOSS = 1.4;
-export const YELLOW_STIGMA = 1.4;
+export const HOLY_MOMENTUM = 1.31;
+export const DEMON_BOSS = 1.5;
+export const YELLOW_STIGMA = 1.5;
 export const KEY_FACTOR = 0.5;
 /** 宿敵（取り逃がした超大物・裏切り者）は必要戦力 ×1.4 */
 export const GRUDGE_FACTOR = 1.3;
@@ -28,6 +28,11 @@ export const GRUDGE_FACTOR = 1.3;
 export const SACRIFICE_LOYALTY = 70;
 /** 援軍・決死の突撃が届くのは、戦力が必要の6割以上あるときだけ */
 export const RESCUE_MIN = 0.6;
+/** 逃亡：劣勢の州で、忠誠が黄（60未満）の配下は 15+(60-忠誠)×1.5 % で戦場から逃げる（最初の劣勢の州で1人まで） */
+export const FLEE_LINE = 60;
+export function fleeRate(loyalty: number) {
+  return Math.round(Math.min(90, 15 + (FLEE_LINE - loyalty) * 1.5));
+}
 
 /** 土壇場で裏切りそうな配下（危険・野心で忠誠40未満のうち最も低い者） */
 export function betrayerOf(s: GameState): string | undefined {
@@ -137,6 +142,7 @@ export function runMarch(state: GameState, rng: Rng): { state: GameState; result
   let allyUsed = !hasFlag(d, 'ally');
   let sacrificeUsed = false;
   let betrayalChecked = false;
+  let fleeChecked = false;
   let stoppedAt: number | undefined;
   let gap: number | undefined;
 
@@ -167,20 +173,35 @@ export function runMarch(state: GameState, rng: Rng): { state: GameState; result
       step.outcome = 'break';
       step.text = key ? `${GENERAL_BY_ID[key.by] ? gname(key.by) : key.by}の力で【${step.key}】の鍵を開け、${label}を制圧` : `${label}を制圧`;
     } else {
-      const rate = duelRate(d, power, need);
+      // 劣勢：忠誠の低い配下が逃げることがある（最初の劣勢の州で1回だけ判定）
+      let p = power;
+      if (!fleeChecked) {
+        fleeChecked = true;
+        const weak = [...d.retainers].filter((x) => x.loyalty < FLEE_LINE).sort((a, b) => a.loyalty - b.loyalty)[0];
+        if (weak && rng() * 100 < fleeRate(weak.loyalty)) {
+          removeRetainer(d, weak.id);
+          step.fled = weak.id;
+          p = breakdown(d).total;
+          step.power = p;
+          log(d, `${g.name}の劣勢に、${gname(weak.id)}が戦場から逃げた`, 7, 'rebel');
+        }
+      }
+      // 逃亡は戦力を下げるだけなので、ここに来るのは必ず劣勢のまま
+      const power2 = p;
+      const rate = duelRate(d, power2, need);
       const r = roll(rng, rate);
       step.rate = rate;
       step.roll = r.roll;
       if (r.ok) {
         step.outcome = 'duel-win';
         step.text = `劣勢を一騎打ちで覆し、${label}を制圧`;
-      } else if (!allyUsed && power / need >= RESCUE_MIN) {
+      } else if (!allyUsed && power2 / need >= RESCUE_MIN) {
         allyUsed = true;
         step.outcome = 'ally';
         step.text = `敗色濃厚のその時、盟友の援軍が駆けつけた！${g.name}を制圧`;
       } else {
         const loyal = [...d.retainers].filter((x) => x.loyalty >= SACRIFICE_LOYALTY).sort((a, b) => GENERAL_BY_ID[b.id].power - GENERAL_BY_ID[a.id].power)[0];
-        if (loyal && !sacrificeUsed && power / need >= RESCUE_MIN) {
+        if (loyal && !sacrificeUsed && power2 / need >= RESCUE_MIN) {
           sacrificeUsed = true;
           removeRetainer(d, loyal.id);
           step.outcome = 'sacrifice';
@@ -191,7 +212,7 @@ export function runMarch(state: GameState, rng: Rng): { state: GameState; result
           step.outcome = 'lose';
           step.text = `${label}に阻まれた`;
           stoppedAt = i;
-          gap = need / power;
+          gap = need / power2;
           steps.push(step as MarchStep);
           log(d, `天下統一戦：${label}に阻まれ、${i}州で進軍が止まる`, 11, 'march');
           break;

@@ -7,6 +7,7 @@
 import { FACTION_BONUS, GENERAL_BY_ID, SYNERGIES } from '../data/generals';
 import { RANKS } from '../data/world';
 import type { Breakdown, GameState, Synergy } from '../types';
+import { moraleOf } from './state';
 
 export function activeSynergies(s: Pick<GameState, 'retainers' | 'origin'>): Synergy[] {
   const ids = new Set(s.retainers.map((r) => r.id));
@@ -30,8 +31,9 @@ export function ambitionMult(ambition: number) {
   return 1 + (ambition / 100) * 1.2;
 }
 
+/** 配下倍率 = 1 + Σ(倍率−1)×士気（忠誠が赤なら半分） */
 export function retainerMult(s: Pick<GameState, 'retainers'>) {
-  return 1 + s.retainers.reduce((a, r) => a + (GENERAL_BY_ID[r.id].bonus - 1), 0);
+  return 1 + s.retainers.reduce((a, r) => a + (GENERAL_BY_ID[r.id].bonus - 1) * moraleOf(r), 0);
 }
 
 export function breakdown(s: GameState): Breakdown {

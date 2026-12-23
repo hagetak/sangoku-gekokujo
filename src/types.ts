@@ -4,6 +4,8 @@ export type Faction = '魏' | '蜀' | '呉' | '群';
 export type Rarity = 'N' | 'R' | 'SR' | 'SSR';
 /** 忠誠の下がりやすさ（忠義 < 普通 < 野心 < 危険） */
 export type Temper = '忠義' | '普通' | '野心' | '危険';
+/** 志：野望派（覇）／人望派（仁）／中立。主君の道との相性で忠誠の下がり方が変わる */
+export type Aim = '覇' | '仁' | '中';
 
 export type OriginId = 'yellow' | 'governor' | 'warrior';
 export type EraId = 'yellow' | 'warlords' | 'guandu' | 'chibi' | 'unify';
@@ -61,6 +63,7 @@ export interface GeneralDef {
   faction: Faction;
   rarity: Rarity;
   temper: Temper;
+  aim: Aim;
   /** 配下倍率（覇業値に掛かる） */
   bonus: number;
   /** 武力（天下統一戦の一騎打ち・【武】の鍵） */
@@ -267,6 +270,8 @@ export interface MarchStep {
   boss?: string;
   /** 州に入る前に寝返った配下 */
   betrayer?: string;
+  /** 劣勢の州で戦場から逃げた配下（忠誠が低い） */
+  fled?: string;
   /** 決死の突撃で散った配下 */
   sacrificed?: string;
   text: string;

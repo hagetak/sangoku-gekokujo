@@ -7,7 +7,7 @@ import { autoPick } from '../utils/ai';
 import { YAKU_BONUS, YAKU_ROLES, offerEffect } from '../utils/engine';
 import { fmtMult } from '../utils/format';
 import { se } from '../utils/sound';
-import { gname } from '../utils/state';
+import { gname, pathOf } from '../utils/state';
 import { Modal } from './ui';
 import { Portrait } from './Portrait';
 import { SymbolTile } from './SymbolTile';
@@ -79,6 +79,9 @@ export function OfferPick({ s, auto, speed, onPick }: { s: GameState; auto: bool
   const [picked, setPicked] = useState<string | null>(null);
   const autoKey = autoPick(offer, s);
   const ids = new Set(s.retainers.map((r) => r.id));
+  const path = pathOf(s).aim;
+  const fitOf = (aim: string) => (path === '中' ? 'none' : aim === path ? 'match' : 'clash');
+  const hawks = s.retainers.filter((r) => GENERAL_BY_ID[r.id].aim === '覇').length;
 
   useEffect(() => {
     se.whoosh();
@@ -135,6 +138,13 @@ export function OfferPick({ s, auto, speed, onPick }: { s: GameState; auto: bool
                 </div>
                 <div className="text-[13px] font-bold text-emerald-300">配下 {fmtMult(g.bonus)}</div>
                 <div className="mt-0.5 text-[10.5px] leading-snug text-paper/85">{g.skillText}</div>
+                {g.aim !== '中' && (
+                  <div className={`mt-1 text-[10.5px] font-bold ${fitOf(g.aim) === 'clash' ? 'text-red-300' : fitOf(g.aim) === 'match' ? 'text-emerald-300' : 'text-paper/70'}`}>
+                    {g.aim === '覇' ? '野望派' : '人望派'}
+                    {fitOf(g.aim) === 'clash' ? '：いまの道と合わない' : fitOf(g.aim) === 'match' ? '：いまの道と合う' : ''}
+                    {g.aim === '覇' && hawks > 0 ? `・野望派${hawks}人と張り合う` : ''}
+                  </div>
+                )}
                 {bond && <div className="mt-1 rounded-full bg-emerald-700 px-2 text-[11px] font-bold text-white">因縁「{bond.name}」</div>}
                 {eff.replaces && <div className="mt-1 text-[10.5px] font-bold text-orange-300">{gname(eff.replaces)}と交代</div>}
                 {eff.toTroops && <div className="mt-1 text-[10.5px] font-bold text-paper/60">配下が一杯：兵に変わる</div>}

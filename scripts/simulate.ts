@@ -80,6 +80,7 @@ for (let i = 0; i < N; i++) {
     outcomes[st.outcome] = (outcomes[st.outcome] ?? 0) + 1;
     if (st.key) keys[st.key] = (keys[st.key] ?? 0) + 1;
     if (st.betrayer) outcomes.betray = (outcomes.betray ?? 0) + 1;
+    if (st.fled) outcomes.fled = (outcomes.fled ?? 0) + 1;
   }
   if (r.s.mode === 'demon') demon++;
   if (r.s.mode === 'holy') holy++;
