@@ -5,7 +5,8 @@
  * - 置き場所は about ページだけ（ゲーム中・結果画面には出さない）
  * - 特定の商品ページ（ASIN）ではなく検索リンクにしている（版の切り替わりでリンク切れしないように）
  */
-const env = (import.meta.env ?? {}) as Record<string, string | undefined>;
+// テスト（node）でも読めるように、import.meta.env が無い環境では空にする
+const env = ((import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env ?? {}) as Record<string, string | undefined>;
 
 /** 例：xxxx-22。形が違うものは無視する */
 export const AMAZON_TAG = /^[\w-]{3,40}-2[0-9]$/.test(env.VITE_AMAZON_TAG ?? '') ? (env.VITE_AMAZON_TAG as string) : '';
