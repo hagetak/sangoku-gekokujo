@@ -35,3 +35,21 @@ test.describe('画面遷移', () => {
     await expect(page.getByTestId('origin-yellow')).toHaveCount(0);
   });
 });
+
+test.describe('about', () => {
+  test('タイトルから about へ行き、/about で直接も開ける', async ({ page }) => {
+    await setup(page);
+    await page.goto('/');
+    await tap(page.getByTestId('open-about'));
+    await expect(page.getByTestId('about')).toBeVisible();
+    await expect(page).toHaveURL(/\/about$/);
+    await expect(page.getByTestId('promo-link').first()).toHaveAttribute('href', /^https:\/\/www\.amazon\.co\.jp\/s\?k=/);
+    await page.goBack();
+    await expect(page.getByTestId('start')).toBeVisible();
+    await page.goto('/about');
+    await expect(page.getByTestId('about')).toBeVisible();
+    await tap(page.getByTestId('about-back'));
+    await expect(page.getByTestId('start')).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+  });
+});

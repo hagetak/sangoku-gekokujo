@@ -22,13 +22,23 @@ import {
 } from './utils/storage';
 import { track } from './utils/track';
 import { Game } from './screens/Game';
-import { AboutBody, HelpBody } from './screens/Help';
+import { About } from './screens/About';
+import { HelpBody } from './screens/Help';
 import { OriginSelect } from './screens/OriginSelect';
 import { Result, type ResultInfo } from './screens/Result';
 import { Title } from './screens/Title';
 import { Zukan } from './screens/Zukan';
 
-type Screen = 'title' | 'origin' | 'game' | 'result' | 'zukan';
+type Screen = 'title' | 'origin' | 'game' | 'result' | 'zukan' | 'about';
+
+/** about ページは /about で直接開ける（Cloudflare Pages は未知のパスに index.html を返す） */
+const isAboutPath = () => {
+  try {
+    return location.pathname.replace(/\/+$/, '') === '/about';
+  } catch {
+    return false;
+  }
+};
 const ORIGIN_IDS: OriginId[] = ['yellow', 'governor', 'warrior'];
 
 /** URL の挑戦状（?seed=123&o=yellow） */
@@ -53,7 +63,7 @@ function randomSeed(): number {
 }
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>('title');
+  const [screen, setScreen] = useState<Screen>(() => (isAboutPath() ? 'about' : 'title'));
   const [muted, setMuted] = useState(se.muted);
   const [auto, setAuto] = useState(() => loadValue<boolean>(KEYS.auto, false));
   const [fast, setFast] = useState(() => loadValue<boolean>(KEYS.speed, false));
@@ -62,11 +72,29 @@ export default function App() {
   const [result, setResult] = useState<ResultInfo | null>(null);
   // 初回は遊び方を出す
   const [help, setHelp] = useState(() => !loadValue<boolean>(KEYS.tutorial, false));
-  const [about, setAbout] = useState(false);
   const [challenge, setChallenge] = useState(readChallenge);
   const today = todayJST();
 
   useEffect(() => se.subscribe(setMuted), []);
+  // ブラウザの戻る／進むで about とタイトルを行き来する
+  useEffect(() => {
+    const onPop = () => setScreen((cur) => (isAboutPath() ? 'about' : cur === 'about' ? 'title' : cur));
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  useEffect(() => {
+    document.title = screen === 'about' ? '三国志をもっと楽しむ｜乱世下剋上スロット' : '三国志・乱世下剋上スロット 〜無名から皇帝への十年〜';
+    if (screen === 'about') window.scrollTo(0, 0);
+  }, [screen]);
+  const openAbout = () => {
+    track('about_open');
+    if (!isAboutPath()) history.pushState(null, '', '/about');
+    setScreen('about');
+  };
+  const leaveAbout = (next: Screen) => {
+    if (isAboutPath()) history.pushState(null, '', '/' + location.search);
+    setScreen(next);
+  };
   useEffect(() => {
     if (challenge) track('challenge_start');
   }, [challenge]);
@@ -137,10 +165,7 @@ export default function App() {
           }}
           onZukan={() => setScreen('zukan')}
           onHelp={() => setHelp(true)}
-          onAbout={() => {
-            track('about_open');
-            setAbout(true);
-          }}
+          onAbout={openAbout}
         />
       )}
       {screen === 'origin' && <OriginSelect onPick={begin} onBack={() => setScreen('title')} fixed={mode.challenge?.origin} />}
@@ -164,13 +189,19 @@ export default function App() {
           onZukan={() => setScreen('zukan')}
         />
       )}
+      {screen === 'about' && (
+        <About
+          onBack={() => leaveAbout('title')}
+          onStart={() => {
+            setMode(challenge ? { challenge } : {});
+            leaveAbout('origin');
+          }}
+        />
+      )}
       {screen === 'zukan' && <Zukan onBack={() => setScreen(result ? 'result' : 'title')} />}
 
       <Modal open={help} onClose={() => setHelp(false)} title="遊び方">
         <HelpBody />
-      </Modal>
-      <Modal open={about} onClose={() => setAbout(false)} title="このゲームについて">
-        <AboutBody />
       </Modal>
     </div>
   );

@@ -70,6 +70,7 @@ bash scripts/setup/bootstrap.sh secret     # CLOUDFLARE_API_TOKEN を貼り付�
 | Variable | `VITE_SITE_URL` | `https://<名前>.pages.dev`（OGP の絶対URL） | deploy |
 | Variable | `VITE_CF_BEACON_TOKEN` | Cloudflare Web Analytics のトークン（任意。このサイト専用） | deploy |
 | Variable | `VITE_GA_ID` | GA4 の測定ID `G-XXXX`（任意。このサイト専用。イベント計測） | deploy |
+| Variable | `VITE_AMAZON_TAG` | Amazon アソシエイトのトラッキングID `xxxx-22`（任意。このサイト専用。`/about` のおすすめに付く。未設定なら広告なしのリンク） | deploy |
 | Variable | `GCP_WORKLOAD_IDENTITY_PROVIDER` | Workload Identity のプロバイダ | ask-ai・issue-to-pr |
 | Variable | `GCP_SERVICE_ACCOUNT` | Vertex AI を呼べるサービスアカウント（`roles/aiplatform.user` のみ） | ask-ai・issue-to-pr |
 | Variable | `GCP_PROJECT_ID` | Vertex AI を使う GCP プロジェクト | ask-ai・issue-to-pr |

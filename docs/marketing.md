@@ -45,5 +45,5 @@
 - 紹介画像は「背景＋タイトル＋プレイ感タグ＋数値1つ」（OGP は `pnpm ogp`）
 
 ## 計測（集計のみ・初日から）
-キーイベント：`play_start` / `play_complete` / `share_image` / `share_x` / `daily_start` / `challenge_start` / `choice`（2択の id と選んだ側）。
+キーイベント：`play_start` / `play_complete` / `share_image` / `share_x` / `daily_start` / `challenge_start` / `choice`（2択の id と選んだ側）/ `about_open` / `promo_click`（おすすめの分類）。
 UTM：`utm_source=x&utm_medium=social&utm_campaign=<投稿テーマ>`。個人を追う情報は送らない。

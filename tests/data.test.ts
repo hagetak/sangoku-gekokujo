@@ -67,3 +67,12 @@ test('匿名性：vite.config でソースマップを出さず console を消�
   assert.match(v, /sourcemap: false/);
   assert.match(v, /dropConsole: true/);
 });
+
+test('about のおすすめ：4分類すべてに項目があり、タグの有無でリンクが変わる', async () => {
+  const { PROMO_GROUPS, PROMOS, amazonSearch, AMAZON_TAG } = await import('../src/data/promo');
+  for (const g of PROMO_GROUPS) assert.ok(PROMOS.some((p) => p.kind === g.kind), g.kind);
+  assert.equal(new Set(PROMOS.map((p) => p.q)).size, PROMOS.length);
+  assert.equal(AMAZON_TAG, '');
+  assert.equal(amazonSearch('三国志', ''), 'https://www.amazon.co.jp/s?k=%E4%B8%89%E5%9B%BD%E5%BF%97');
+  assert.ok(amazonSearch('三国志', 'abc-22').endsWith('&tag=abc-22'));
+});
